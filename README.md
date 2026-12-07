@@ -33,6 +33,19 @@ if ($LASTEXITCODE -ne 0) { throw '数据库初始化失败' }
 
 在测试库运行 `& $psql -X -w -d $connection -f scripts/test.sql` 可验证平台功能。测试在事务中执行并回滚。
 
+## 平台管理查询
+
+使用具有 `mtap_admin` 权限的连接，可统计租户、查应用绑定和租户成员。以下示例使用测试库中的演示租户编码。
+
+```sql
+SELECT platform.count_tenants();
+SELECT * FROM platform.list_tenants('ACTIVE', 25, 0);
+SELECT * FROM platform.list_tenant_applications((platform.get_tenant('demo-retail')).id);
+SELECT * FROM auth.list_tenant_users((platform.get_tenant('demo-retail')).id);
+```
+
+审计查询使用 `mtap_auditor` 角色。通过 `audit.list_operations` 按租户、登录角色、请求或业务用户筛选，再用 `audit.get_operation_change` 查看指定操作的变更快照。
+
 ## 项目文档
 
 | 文档 | 内容 |

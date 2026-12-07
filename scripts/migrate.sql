@@ -142,6 +142,8 @@ BEGIN;
 \ir ../sql/repeatable/R__platform_functions.sql
 \ir ../sql/repeatable/R__admin_grants.sql
 \ir ../sql/repeatable/R__function_comments.sql
+\ir ../sql/repeatable/R__management_interfaces.sql
+\ir ../sql/repeatable/R__audit_functions.sql
 \ir seed.sql
 COMMIT;
 

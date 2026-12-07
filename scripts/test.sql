@@ -4,3 +4,4 @@
 \ir ../sql/tests/security/tenant_context.sql
 \ir ../sql/tests/audit/change_logs.sql
 \ir ../sql/tests/integration/extension_schemas.sql
+\ir ../sql/tests/platform/management_interfaces.sql
