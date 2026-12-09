@@ -1,0 +1,23 @@
+{% from "list_components.html" import action_link, enabled_search, form_link, pagination as pager, status with context %}
+<section class="space-y-4">
+  <h1 class="text-3xl font-semibold tracking-tight">应用目录</h1>
+  {{ enabled_search('application.list', filters, '应用名称或编码') }}
+  <div role="group" aria-label="应用管理">{{ form_link('app_register', primary=true, return_q=filters.q, return_enabled=filters.enabled, return_page=pagination.page_number, return_page_size=filters.page_size) }}</div>
+  <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+    <table class="table table-zebra">
+      <thead class="bg-base-200/70"><tr><th>应用名称</th><th>编码</th><th>全局状态</th><th class="text-right">操作</th></tr></thead>
+      <tbody>
+        {% for application in applications %}
+        <tr><td class="font-medium">{{ application.name }}</td><td><code>{{ application.code }}</code></td>
+          <td>{{ status('已启用' if application.enabled else '已停用', 'good' if application.enabled else 'bad') }}</td>
+          <td><div class="flex flex-wrap justify-end gap-1">
+            {{ action_link('查看权限', url('application.permissions', application_id=application.id, application_list_q=filters.q, application_list_enabled=filters.enabled, application_list_page=pagination.page_number, application_list_page_size=filters.page_size)) }}
+            {{ form_link('app_rename', '编辑', application_id=application.id, return_q=filters.q, return_enabled=filters.enabled, return_page=pagination.page_number, return_page_size=filters.page_size) }}
+            {{ form_link('app_toggle', '停用' if application.enabled else '启用', application_id=application.id, enabled='false' if application.enabled else 'true', return_q=filters.q, return_enabled=filters.enabled, return_page=pagination.page_number, return_page_size=filters.page_size) }}
+          </div></td></tr>
+        {% else %}<tr><td colspan="4" class="py-8 text-center">没有符合条件的应用</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager('application.list', {'q': filters.q, 'enabled': filters.enabled}, pagination, page_numbers, filters.page_size) }}
+</section>

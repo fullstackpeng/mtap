@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MTAP 平台管理</title>
+  {% include "assets.html" %}
+  <style>
+    #workspace {
+      font-size: 1.0625rem;
+      line-height: 1.55;
+    }
+    #workspace :where(.input, .select, .textarea, .btn, .fieldset-legend) {
+      font-size: 1rem;
+    }
+    #workspace .table {
+      font-size: 1rem;
+    }
+    #workspace .table thead {
+      font-size: 0.9375rem;
+    }
+    #workspace .table :where(th, td) {
+      padding-block: 0.875rem;
+    }
+  </style>
+</head>
+<body class="bg-base-200 min-h-screen" hx-history="false">
+  <div class="drawer lg:drawer-open">
+    <input id="navigation" type="checkbox" class="drawer-toggle">
+    <div class="drawer-content min-w-0">
+      <header class="navbar bg-base-100 border-b border-base-300 px-4 md:px-8">
+        <label for="navigation" class="btn btn-ghost lg:hidden">菜单</label>
+        <a class="link link-hover" href="{{ url('tenant.list') }}">平台管理</a>
+        <div class="ml-auto flex flex-wrap items-center justify-end gap-3">
+          <a class="link link-hover" href="{{ url('portal') }}">租户工作区</a>
+          <span>{{ username }}</span>
+          <form method="post" action="/app">
+            <input type="hidden" name="action" value="admin.logout">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn btn-outline btn-sm" type="submit">退出登录</button>
+          </form>
+        </div>
+      </header>
+      <main id="workspace" x-data class="w-full min-w-0 px-4 py-6 sm:px-6 xl:px-8">
+        {% include "workspace.html" %}
+      </main>
+    </div>
+    <aside class="drawer-side">
+      <label for="navigation" aria-label="关闭菜单" class="drawer-overlay"></label>
+      <nav class="min-h-full w-56 bg-base-100 border-r border-base-300 p-4" aria-label="主导航">
+        <div class="px-3 py-4 text-xl font-semibold">MTAP</div>
+        <ul class="menu w-full">
+          {% for action, label, active in [
+            ('tenant.list', '租户', current_action and current_action.startswith('tenant.')),
+            ('application.list', '应用目录', current_action and current_action.startswith('application.')),
+            ('user.list', '全局用户', current_action == 'user.list'),
+            ('config.system', '系统配置', current_action == 'config.system'),
+            ('admin.list', '后台管理员', current_action == 'admin.list'),
+            ('audit.list', '审计', current_action == 'audit.list')
+          ] %}
+          <li><a {% if active %}class="menu-active" aria-current="page"{% endif %}
+                 href="{{ url(action) }}">{{ label }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+    </aside>
+  </div>
+  <dialog id="operation-confirmation" class="modal" aria-labelledby="operation-confirmation-title">
+    <div class="modal-box">
+      <h2 id="operation-confirmation-title" class="text-lg font-semibold">确认操作</h2>
+      <p class="mt-3" data-confirm-message></p>
+      <form method="dialog" class="modal-action">
+        <button class="btn" value="cancel" autofocus>取消</button>
+        <button class="btn btn-error" value="confirm" data-confirm-button>确认</button>
+      </form>
+    </div>
+  </dialog>
+  <script>
+    const confirmation = document.getElementById("operation-confirmation");
+    const authorizedForms = new WeakSet();
+    let pendingConfirmation;
+
+    document.addEventListener("submit", (event) => {
+      const form = event.target;
+      if (!form.matches("form[data-confirm]")) return;
+      if (authorizedForms.delete(form)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      pendingConfirmation = { form, submitter: event.submitter };
+      confirmation.querySelector("[data-confirm-message]").textContent = form.dataset.confirm;
+      confirmation.querySelector("[data-confirm-button]").textContent = form.dataset.confirmLabel || "确认";
+      confirmation.returnValue = "";
+      confirmation.showModal();
+    }, true);
+
+    confirmation.addEventListener("close", () => {
+      const pending = pendingConfirmation;
+      pendingConfirmation = undefined;
+      if (confirmation.returnValue !== "confirm" || !pending?.form.isConnected) return;
+      authorizedForms.add(pending.form);
+      pending.form.requestSubmit(pending.submitter || undefined);
+      authorizedForms.delete(pending.form);
+    });
+
+    document.body.addEventListener("htmx:beforeSwap", (event) => {
+      const target = event.detail.xhr.getResponseHeader("HX-Retarget");
+      if (target?.endsWith("feedback") || target === "#management-editor") {
+        event.detail.shouldSwap = true;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+{% from "list_components.html" import action_link, form_link, status, scoped_search, pagination as pager with context %}
+<div class="space-y-4">
+  {{ scoped_search('tenant.applications', filters, dict(tenant_nav, code=tenant.code), '应用名称或编码') }}
+  {% if tenant.status == 'ACTIVE' %}
+  <div role="group" aria-label="租户应用管理">{{ form_link('app_open', primary=true, code=tenant.code) }}</div>
+  {% endif %}
+  <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+    <table class="table table-zebra">
+      <thead class="bg-base-200/70">
+        <tr><th>应用名称</th><th>编码</th><th>全局状态</th><th>租户开通</th><th>当前生效</th><th class="text-right">操作</th></tr>
+      </thead>
+      <tbody>
+        {% for binding in bindings %}
+        <tr>
+          <td class="font-medium">{{ binding.name }}</td><td>{{ binding.code }}</td>
+          <td>{{ status('已启用' if binding.globally_enabled else '已停用', 'good' if binding.globally_enabled else 'bad') }}</td>
+          <td>{{ status('已开通' if binding.tenant_enabled else '已关闭', 'good' if binding.tenant_enabled else 'neutral') }}</td>
+          <td>{{ status('已生效' if binding.effective_enabled else '未生效', 'good' if binding.effective_enabled else 'warning') }}</td>
+          <td><div class="flex flex-wrap justify-end gap-1">
+            {{ action_link('配置', url('tenant.config', code=tenant.code, application_id=binding.application_id, **tenant_nav)) }}
+            {% if binding.tenant_enabled %}
+            {{ form_link('app_close', '关闭', code=tenant.code, application_id=binding.application_id) }}
+            {% elif binding.globally_enabled and tenant.status == 'ACTIVE' %}
+            {{ form_link('app_open', '开通', code=tenant.code, application_id=binding.application_id) }}
+            {% endif %}
+          </div></td>
+        </tr>
+        {% else %}<tr><td colspan="6" class="py-8 text-center">该租户暂无应用开通记录</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager('tenant.applications', dict(tenant_nav, code=tenant.code, q=filters.q), pagination, page_numbers, filters.page_size) }}
+</div>

@@ -1,0 +1,9 @@
+<dialog x-ref="managementEditor" class="modal" aria-label="管理操作"
+        @close="$refs.managementEditor.querySelector('#management-editor').replaceChildren()">
+  <div class="modal-box">
+    <div id="management-editor" class="min-h-16">
+      <span class="loading loading-spinner" aria-label="正在加载"></span>
+    </div>
+    <form method="dialog" class="modal-action"><button class="btn">关闭</button></form>
+  </div>
+</dialog>

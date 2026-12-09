@@ -1,0 +1,91 @@
+{% from "list_components.html" import back_link, form_link with context %}
+{% macro csrf_field(action) %}
+  <input type="hidden" name="action" value="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+{% endmacro %}
+
+{% if error %}
+<div class="alert alert-error" role="alert">{{ error }}</div>
+{% if request.headers.get('HX-Request') != 'true' or request.headers.get('HX-History-Restore-Request') %}
+  <a class="btn mt-4" href="{{ url('tenant.list') }}">返回租户列表</a>
+{% endif %}
+{% else %}
+<div id="feedback" class="mb-4" aria-live="polite">
+  {% if notice %}<div class="alert alert-success">{{ notice }}</div>{% endif %}
+</div>
+{% if detail_view %}
+{% include "management_detail.html" %}
+{% elif form_view %}
+<div class="space-y-4">
+  {{ back_link('返回上一级', url(current_action, **dict(dict(tenant_nav, **application_nav), **form_scope))) }}
+  <div class="max-w-3xl rounded-box border border-base-300 bg-base-100 p-5">
+    {% include "management_form.html" %}
+  </div>
+</div>
+{% elif applications is defined %}
+{% include "application_list.html" %}
+{% elif section == "admin.list" %}
+{% include "admin_accounts.html" %}
+{% elif section and not tenant %}
+{% include "management.html" %}
+{% elif tenant %}
+<section class="space-y-6">
+  {{ back_link('返回租户列表', tenant_back) }}
+  <header class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-3xl font-semibold">{{ tenant.name }}</h1>
+      <p class="mt-1 text-base-content/70">{{ tenant.code }}</p>
+    </div>
+    <span class="font-semibold {{ status_colors[tenant.status] }}">{{ statuses[tenant.status] }}</span>
+  </header>
+  <nav class="tabs tabs-border" aria-label="租户详情">
+    {% for action, label in [
+      ('tenant.detail', '概览'),
+      ('tenant.applications', '应用'),
+      ('tenant.members', '成员'),
+      ('tenant.organizations', '组织'),
+      ('tenant.roles', '角色与权限'),
+      ('tenant.config', '配置')
+    ] %}
+    {% set href = url(action, code=tenant.code, **tenant_nav) %}
+    {% set selected = action == current_action %}
+    <a class="tab{% if selected %} tab-active{% endif %}" {% if selected %}aria-current="page"{% endif %}
+       href="{{ href }}" hx-get="{{ href }}" hx-target="#workspace" hx-push-url="true">{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% if bindings is defined %}
+  {% include "tenant_applications.html" %}
+  {% elif section %}
+  {% include "management.html" %}
+  {% else %}
+  <section class="card bg-base-100 border border-base-300">
+    <div class="card-body">
+      <h2 class="card-title">概览</h2>
+      {% if readonly %}<p>当前连接为只读。</p>{% else %}
+      <div>{{ form_link('tenant.rename', '编辑名称', code=tenant.code) }}</div>
+      {% if transitions[tenant.status] %}
+      <div class="divider"></div>
+      <div class="flex flex-wrap gap-3">
+        {% for operation in transitions[tenant.status] %}
+        <form method="post" action="/app" hx-post="/app" hx-target="#workspace"
+              data-confirm-label="确认{{ buttons[operation] }}"
+              data-confirm="确认{{ buttons[operation] }}租户「{{ tenant.name }}」？{% if operation == 'archive' %}归档后无法重新激活。{% endif %}">
+          {{ csrf_field("tenant." ~ operation) }}
+          <input type="hidden" name="code" value="{{ tenant.code }}">
+          {% for key, value in tenant_nav.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+          <button class="btn btn-outline {% if operation == 'archive' %}btn-error{% endif %}"
+                  type="submit">{{ buttons[operation] }}</button>
+        </form>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+</section>
+{% else %}
+{% include "tenant_list.html" %}
+{% endif %}
+{% include "operation_forms.html" %}
+{% endif %}

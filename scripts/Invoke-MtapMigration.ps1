@@ -22,13 +22,15 @@ $lateMigrations = @(
     'V0006__init_rls.sql',
     'V0007__init_grants.sql',
     'V0008__init_audit.sql',
-    'V0009__reserve_extension_schemas.sql'
+    'V0009__reserve_extension_schemas.sql',
+    'V0010__web_identities.sql',
+    'V0011__web_admin_sessions.sql'
 )
 $lateArguments = for ($index = 0; $index -lt $lateMigrations.Count; $index++) {
     $filename = $lateMigrations[$index]
     $checksum = (Get-FileHash -LiteralPath (Join-Path $projectRoot "sql/migrations/$filename") -Algorithm SHA256).Hash.ToLowerInvariant()
     '-v'
-    'v000{0}_checksum={1}' -f ($index + 5), $checksum
+    'v{0:D4}_checksum={1}' -f ($index + 5), $checksum
 }
 
 & $PsqlPath -X -w -d $Connection -v "v0001_checksum=$firstChecksum" -v "v0002_checksum=$secondChecksum" -v "v0003_checksum=$platformChecksum" -v "v0004_checksum=$authChecksum" @lateArguments -f $entryPoint

@@ -1,0 +1,216 @@
+{% from "list_components.html" import action_link, back_link, enabled_search, form_link, pagination as pager, status, scoped_search with context %}
+{% macro link(label, href) %}
+<a class="link link-hover" href="{{ href }}" hx-get="{{ href }}" hx-target="#workspace" hx-push-url="true">{{ label }}</a>
+{% endmacro %}
+{% macro account_status(enabled) %}{{ status('启用' if enabled else '停用', 'good' if enabled else 'bad') }}{% endmacro %}
+{% macro ids(value) %}<code class="text-xs break-all">{{ value or '—' }}</code>{% endmacro %}
+{% macro permissions(rows) %}
+  <table class="table table-zebra">
+    <thead class="bg-base-200/70"><tr><th>权限编码</th><th class="text-right">操作</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr><td>{{ row.code }}</td>
+        <td class="text-right">
+          {% if detail and tenant %}
+          {{ form_link('permission_revoke', '撤销', code=tenant.code, role_id=detail.id, application_id=row.application_id, permission_id=row.id, return_role_id=detail.id) }}
+          {% endif %}
+          {{ action_link('查看', url('operation.detail', source='permission', application_id=row.application_id, permission_id=row.id, **application_nav)) }}
+        </td></tr>
+    {% else %}<tr><td colspan="2">暂无权限记录</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% endmacro %}
+{% macro organization_tree(parent) %}
+<ul class="ml-4 space-y-1 border-l border-base-300 pl-3">
+  {% for org in tree.get(parent, []) %}
+  <li>
+    {% if tree.get(org.id) %}
+    <details open><summary>{{ link(org.name, url('tenant.organizations', code=tenant.code, organization_id=org.id, **tenant_nav)) }}</summary>
+      {{ organization_tree(org.id) }}
+    </details>
+    {% else %}
+    {{ link(org.name, url('tenant.organizations', code=tenant.code, organization_id=org.id, **tenant_nav)) }}
+    {% endif %}
+  </li>
+  {% else %}<li>暂无组织</li>{% endfor %}
+</ul>
+{% endmacro %}
+{% set titles = {'user.list': '全局用户', 'tenant.members': '成员', 'tenant.organizations': '组织',
+  'tenant.roles': '角色与权限', 'tenant.config': '配置', 'config.system': '系统配置',
+  'application.permissions': '应用权限', 'audit.list': '审计'} %}
+<section class="space-y-4" aria-label="{{ titles[section] }}">
+{% if not tenant %}<h1 class="text-3xl font-semibold">{{ titles[section] }}</h1>{% endif %}
+{% if section == 'user.list' %}
+  {{ enabled_search(section, filters, '用户名或显示名称') }}
+  <div role="group" aria-label="用户操作">{{ form_link('user_create', primary=true, return_q=filters.q, return_enabled=filters.enabled, return_page=pagination.page_number, return_page_size=filters.page_size) }}</div>
+  <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+    <table class="table table-zebra">
+      <thead class="bg-base-200/70"><tr><th>用户名</th><th>显示名称</th><th>账号状态</th><th class="text-right">操作</th></tr></thead>
+      <tbody>{% for row in records %}
+        <tr><td>{{ row.username }}</td><td>{{ row.display_name }}</td><td>{{ account_status(row.enabled) }}</td>
+          <td><div class="flex flex-wrap justify-end gap-1">
+            {{ form_link('user_rename', '编辑', user_id=row.id, return_q=filters.q, return_enabled=filters.enabled, return_page=pagination.page_number, return_page_size=filters.page_size) }}
+            {{ form_link('user_toggle', '停用' if row.enabled else '启用', user_id=row.id, enabled='false' if row.enabled else 'true', return_q=filters.q, return_enabled=filters.enabled, return_page=pagination.page_number, return_page_size=filters.page_size) }}
+            {{ form_link('member.password', '设置租户登录密码', user_id=row.id, return_q=filters.q, return_enabled=filters.enabled, return_page=pagination.page_number, return_page_size=filters.page_size) }}
+          </div></td></tr>
+      {% else %}<tr><td colspan="4">暂无匹配用户</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {{ pager(section, {'q': filters.q, 'enabled': filters.enabled}, pagination, page_numbers, filters.page_size) }}
+{% elif section == 'tenant.members' %}
+  {% if detail %}
+  {{ back_link('返回成员列表', url(section, code=tenant.code, q=filters.q, active_only=filters.active_only|string|lower,
+                                   page=pagination.page_number, page_size=filters.page_size, **tenant_nav)) }}
+  <h2 class="text-xl font-semibold">{{ detail.display_name }}的角色</h2>
+  <ul class="list-disc pl-5">
+    {% for role in related %}<li>{{ link(role.code, url('tenant.roles', code=tenant.code, role_id=role.id, **tenant_nav)) }}</li>
+    {% else %}<li>暂无角色</li>{% endfor %}
+  </ul>
+  {% else %}
+  {{ scoped_search(section, filters, dict(tenant_nav, code=tenant.code), '用户名或显示名称', show_active=true) }}
+  <div role="group" aria-label="成员操作">{{ form_link('member_add', primary=true, code=tenant.code) }}</div>
+  <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+    <table class="table table-zebra">
+      <thead class="bg-base-200/70"><tr><th>用户名</th><th>显示名称</th><th>账号状态</th><th>成员状态</th><th class="text-right">操作</th></tr></thead>
+      <tbody>{% for row in records %}
+        <tr><td>{{ row.username }}</td>
+          <td>{{ row.display_name }}</td><td>{{ account_status(row.user_enabled) }}</td>
+          <td>{{ status('有效' if row.membership_active else '已移除', 'good' if row.membership_active else 'neutral') }}</td>
+          <td><div class="flex flex-wrap justify-end gap-1">
+            {{ action_link('查看角色', url(section, code=tenant.code, active_only=filters.active_only|string|lower, user_id=row.user_id, q=filters.q, page=pagination.page_number, page_size=filters.page_size, **tenant_nav)) }}
+            {% if row.membership_active %}{{ form_link('member_remove', '移除', code=tenant.code, user_id=row.user_id, return_active_only=filters.active_only|string|lower) }}
+            {% else %}{{ form_link('member_add', '恢复', code=tenant.code, user_id=row.user_id) }}{% endif %}
+          </div></td></tr>
+      {% else %}<tr><td colspan="5">暂无匹配成员</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {{ pager(section, dict(tenant_nav, code=tenant.code, q=filters.q, active_only=filters.active_only|string|lower), pagination, page_numbers, filters.page_size) }}
+  {% endif %}
+{% elif section == 'tenant.organizations' %}
+  <div role="group" aria-label="组织操作">{{ form_link('org_create', primary=true, code=tenant.code) }}</div>
+  <div class="grid gap-4 md:grid-cols-[minmax(12rem,1fr)_2fr]">
+    <nav class="card border border-base-300 bg-base-100 p-4" aria-label="组织树">{{ organization_tree(none) }}</nav>
+    <div class="card border border-base-300 bg-base-100 p-4">
+      {% if detail %}
+      {{ back_link('返回组织列表', url(section, code=tenant.code, **tenant_nav)) }}
+      <h2 class="text-lg font-semibold">{{ detail.name }}</h2>
+      <p>{{ detail.code }} · {{ account_status(detail.enabled) }}</p>
+      <div class="flex flex-wrap gap-1">
+        {{ form_link('org_rename', '编辑', code=tenant.code, organization_id=detail.id, return_organization_id=detail.id) }}
+        {{ form_link('org_move', '移动', code=tenant.code, organization_id=detail.id, return_organization_id=detail.id) }}
+        {{ form_link('org_toggle', '停用' if detail.enabled else '启用', code=tenant.code, organization_id=detail.id, enabled='false' if detail.enabled else 'true', return_organization_id=detail.id) }}
+        {{ form_link('org_member_add', '添加组织成员', code=tenant.code, organization_id=detail.id, return_organization_id=detail.id) }}
+      </div>
+      <h3 class="mt-4 font-medium">组织成员</h3>
+      <div class="overflow-x-auto"><table class="table table-zebra">
+        <thead class="bg-base-200/70"><tr><th>成员</th><th>状态</th><th class="text-right">操作</th></tr></thead>
+        <tbody>{% for row in related %}<tr><td>{{ row.display_name }} · {{ row.username }}</td>
+          <td>{{ status('有效' if row.membership_active and row.user_enabled else '无效', 'good' if row.membership_active and row.user_enabled else 'neutral') }}</td>
+          <td class="text-right">{{ form_link('org_member_remove', '移除', code=tenant.code, organization_id=detail.id, user_id=row.user_id, return_organization_id=detail.id) }}
+            {{ action_link('查看', url('tenant.members', code=tenant.code, user_id=row.user_id)) }}</td></tr>
+        {% else %}<tr><td colspan="3">暂无组织成员</td></tr>{% endfor %}</tbody></table></div>
+      {% else %}<p>选择组织查看详情和成员。</p>{% endif %}
+    </div>
+  </div>
+{% elif section == 'tenant.roles' %}
+  {% if detail %}
+  {{ back_link('返回角色列表', url(section, code=tenant.code, q=filters.q,
+                                   page=pagination.page_number, page_size=filters.page_size, **tenant_nav)) }}
+  <h2 class="text-xl font-semibold">{{ detail.code }}的权限</h2>
+  {{ form_link('permission_grant', '授予权限', primary=true, code=tenant.code, role_id=detail.id, return_role_id=detail.id) }}
+  {{ permissions(related) }}
+  {% else %}
+  {{ scoped_search(section, filters, dict(tenant_nav, code=tenant.code), '角色编码') }}
+  <div role="group" aria-label="角色操作">{{ form_link('role_create', primary=true, code=tenant.code) }}</div>
+  <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+    <table class="table table-zebra"><thead class="bg-base-200/70"><tr><th>角色</th><th class="text-right">操作</th></tr></thead>
+      <tbody>{% for row in records %}
+        <tr><td>{{ row.code }}</td><td><div class="flex flex-wrap justify-end gap-1">
+          {{ action_link('查看权限', url(section, code=tenant.code, role_id=row.id, q=filters.q, page=pagination.page_number, page_size=filters.page_size, **tenant_nav)) }}
+          {{ form_link('role_rename', '编辑', code=tenant.code, role_id=row.id) }}
+          {{ form_link('role_assign', '分配成员', code=tenant.code, role_id=row.id) }}
+          {{ form_link('role_unassign', '移除成员', code=tenant.code, role_id=row.id) }}
+          {{ form_link('role_delete', '删除', code=tenant.code, role_id=row.id) }}
+        </div></td></tr>
+      {% else %}<tr><td colspan="2">暂无租户角色</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {{ pager(section, dict(tenant_nav, code=tenant.code, q=filters.q), pagination, page_numbers, filters.page_size) }}
+  {% endif %}
+{% elif section == 'application.permissions' %}
+  {{ back_link('返回应用目录', application_back) }}
+  {{ scoped_search(section, filters, dict(application_nav, application_id=application_id), '权限编码') }}
+  <div role="group" aria-label="应用权限操作">{{ form_link('permission_register', primary=true, application_id=application_id) }}</div>
+  {{ permissions(records) }}
+  {{ pager(section, dict(application_nav, application_id=application_id, q=filters.q), pagination, page_numbers, filters.page_size) }}
+{% elif section in ('tenant.config', 'config.system') %}
+  {% set scope_fields = {'code': tenant.code, 'application_id': application_id} if tenant and application_id else ({'code': tenant.code} if tenant else {}) %}
+  {{ scoped_search(section, filters, scope_fields, '配置键或说明') }}
+  {% if tenant %}<div class="flex flex-wrap gap-3">
+    {{ link('租户配置', url(section, code=tenant.code)) }}
+    {% if application_id %}
+      {{ back_link('返回租户应用', url('tenant.applications', code=tenant.code, **tenant_nav)) }}
+      <span>{{ application_name }}</span>
+    {% endif %}
+  </div>{% endif %}
+  <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+    <table class="table table-zebra">
+      <thead class="bg-base-200/70"><tr><th>配置键</th><th>当前生效值</th><th>{{ "当前层覆盖" if tenant else "系统值" }}</th><th>默认值</th><th>来源</th><th class="text-right">操作</th></tr></thead>
+      <tbody>{% for row in records %}
+        <tr><td><code>{{ row.key }}</code>{% if row.description %}<p>{{ row.description }}</p>{% endif %}</td>
+          <td><code>{{ row.value|tojson }}</code></td>
+          {% set scope = 'tenant_application' if application_id else ('tenant' if tenant else 'system') %}
+          <td>{% if row.source_scope == scope %}<code>{{ row.value|tojson }}</code>{% else %}继承上级{% endif %}</td>
+          <td><code>{{ row.default_value|tojson }}</code></td>
+          <td>{{ {'tenant_application': '租户应用', 'tenant': '租户', 'system': '系统'}[row.source_scope] }}</td>
+          <td><div class="flex flex-wrap justify-end gap-1">
+            {{ action_link('查看', url('operation.detail', source='config', key=row.key, code=tenant.code if tenant else '', application_id=application_id or '', **tenant_nav)) }}
+            {% if tenant %}
+              {{ form_link('config_set', '编辑', code=tenant.code, application_id=application_id or '', key=row.key) }}
+              {% if row.source_scope == scope %}{{ form_link('config_clear', '恢复继承', code=tenant.code, application_id=application_id or '', key=row.key) }}{% endif %}
+            {% else %}{{ form_link('system_config_set', '编辑', key=row.key) }}{% endif %}
+          </div></td></tr>
+      {% else %}<tr><td colspan="6">暂无配置</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {{ pager(section, dict(scope_fields, q=filters.q), pagination, page_numbers, filters.page_size) }}
+{% elif section == 'audit.list' %}
+  <form method="get" action="/app" hx-get="/app" hx-target="#workspace" hx-push-url="true" class="flex flex-wrap items-end gap-4 rounded-box border border-base-300 bg-base-100 p-4">
+    <input type="hidden" name="action" value="{{ section }}">
+    <input type="hidden" name="page_size" value="{{ filters.page_size }}">
+    {% for field, title, choices in [
+      ('tenant_id', '租户', audit_choices.tenant_id if audit_choices else []),
+      ('database_login', '数据库登录名', audit_logins | map('string') | list),
+      ('user_id', '用户', audit_choices.user_id if audit_choices else [])
+    ] %}
+    <label class="fieldset"><span class="fieldset-legend">{{ title }}</span>
+      <select class="select" name="{{ field }}">
+        <option value="">全部</option>
+        {% for entry in choices %}
+          {% set value = entry if entry is string else entry[0] %}
+          {% set label = entry if entry is string else entry[1] %}
+          <option value="{{ value }}" {% if filters[field] == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endfor %}
+    <label class="fieldset"><span class="fieldset-legend">请求 ID</span>
+      <input class="input" name="request_id" value="{{ filters.request_id or '' }}" placeholder="精确匹配请求 ID">
+    </label>
+    <button class="btn btn-neutral" type="submit">搜索</button>
+    {{ action_link('重置', url(section, page_size=filters.page_size)) }}
+  </form>
+  {% set audit_filter = {'tenant_id': filters.tenant_id or '', 'database_login': filters.database_login,
+                         'request_id': filters.request_id or '', 'user_id': filters.user_id or ''} %}
+  <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+    <table class="table table-zebra"><thead class="bg-base-200/70"><tr><th>时间</th><th>操作</th><th>对象</th><th>数据库登录</th><th>后台操作者</th><th>请求 ID</th><th class="text-right">操作</th></tr></thead>
+      <tbody>{% for row in records %}
+        <tr><td>{{ row.created_at }}</td><td>{{ row.action }}</td><td>{{ row.resource_type }}</td><td>{{ row.database_login }}</td><td>{{ row.metadata.get("web_actor") or "—" }}</td><td>{% if row.request_id %}{{ link(row.request_id, url('audit.list', request_id=row.request_id)) }}{% else %}—{% endif %}</td>
+          <td class="text-right">{{ action_link('查看快照', url('operation.detail', source='audit', operation_id=row.id,
+            page=pagination.page_number, page_size=filters.page_size, **audit_filter)) }}</td></tr>
+      {% else %}<tr><td colspan="7">没有符合条件的审计记录</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {{ pager(section, audit_filter, pagination, page_numbers, filters.page_size) }}
+{% endif %}
+</section>

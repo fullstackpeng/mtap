@@ -30,6 +30,8 @@ SELECT NOT (EXISTS (
         OR (version = 7 AND filename = 'V0007__init_grants.sql' AND checksum = :'v0007_checksum')
         OR (version = 8 AND filename = 'V0008__init_audit.sql' AND checksum = :'v0008_checksum')
         OR (version = 9 AND filename = 'V0009__reserve_extension_schemas.sql' AND checksum = :'v0009_checksum')
+        OR (version = 10 AND filename = 'V0010__web_identities.sql' AND checksum = :'v0010_checksum')
+        OR (version = 11 AND filename = 'V0011__web_admin_sessions.sql' AND checksum = :'v0011_checksum')
     )
 ) OR (
     EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 2)
@@ -48,6 +50,10 @@ SELECT NOT (EXISTS (
     AND NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 7)
     OR EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 9)
     AND NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 8)
+    OR EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 10)
+    AND NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 9)
+    OR EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 11)
+    AND NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 10)
 )) AS history_valid \gset
 \if :history_valid
 \else
@@ -137,12 +143,34 @@ SELECT NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 9) AS
     COMMIT;
 \endif
 
+SELECT NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 10) AS pending \gset
+\if :pending
+    BEGIN;
+    \ir ../sql/migrations/V0010__web_identities.sql
+    INSERT INTO mtap_meta.schema_migrations (version, filename, checksum)
+    VALUES (10, 'V0010__web_identities.sql', :'v0010_checksum');
+    COMMIT;
+\endif
+
+SELECT NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 11) AS pending \gset
+\if :pending
+    BEGIN;
+    \ir ../sql/migrations/V0011__web_admin_sessions.sql
+    INSERT INTO mtap_meta.schema_migrations (version, filename, checksum)
+    VALUES (11, 'V0011__web_admin_sessions.sql', :'v0011_checksum');
+    COMMIT;
+\endif
+
+
+
 BEGIN;
 \ir ../sql/repeatable/R__auth_functions.sql
 \ir ../sql/repeatable/R__platform_functions.sql
 \ir ../sql/repeatable/R__admin_grants.sql
 \ir ../sql/repeatable/R__function_comments.sql
 \ir ../sql/repeatable/R__management_interfaces.sql
+\ir ../sql/repeatable/R__web_tenant_list.sql
+\ir ../sql/repeatable/R__web_lists.sql
 \ir ../sql/repeatable/R__audit_functions.sql
 \ir seed.sql
 COMMIT;

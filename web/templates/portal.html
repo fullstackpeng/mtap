@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MTAP 租户工作区</title>
+  {% include "assets.html" %}
+</head>
+<body class="min-h-screen bg-base-200">
+  <header class="navbar border-b border-base-300 bg-base-100 px-4 md:px-8">
+    <a class="text-lg font-semibold" href="/app?action=portal">MTAP 租户工作区</a>
+    {% if workspace %}
+    <form class="ml-auto flex items-center gap-3" method="post" action="/app">
+      <span>{{ workspace.display_name }}</span>
+      <input type="hidden" name="action" value="portal.logout"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn btn-sm" type="submit">退出</button>
+    </form>
+    {% endif %}
+  </header>
+  <main class="mx-auto max-w-5xl space-y-5 p-4 md:p-8">
+  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+  {% if not workspace %}
+    <section class="card mx-auto max-w-md border border-base-300 bg-base-100">
+      <form class="card-body" method="post" action="/app">
+        <h1 class="card-title">租户登录</h1>
+        <input type="hidden" name="action" value="portal.login"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="fieldset"><span class="fieldset-legend">用户名</span>
+          <input class="input w-full" name="username" autocomplete="username" maxlength="128" required>
+        </label>
+        <label class="fieldset"><span class="fieldset-legend">密码</span>
+          <input class="input w-full" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+        </label>
+        <button class="btn btn-primary" type="submit">登录</button>
+        <a class="link text-sm" href="/app">平台后台</a>
+      </form>
+    </section>
+  {% else %}
+    {% if workspace.tenant_id %}
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <h1 class="text-3xl font-semibold">{{ workspace.tenant_name }}</h1>
+      {% if workspace.tenants|length > 1 %}
+      <form class="flex items-end gap-2" method="get" action="/app">
+        <input type="hidden" name="action" value="portal">
+        <label class="fieldset"><span class="fieldset-legend">切换租户</span>
+          <select class="select" name="tenant_id">
+            {% for tenant in workspace.tenants %}
+            <option value="{{ tenant.id }}" {% if tenant.id == workspace.tenant_id %}selected{% endif %}>{{ tenant.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="btn" type="submit">切换</button>
+      </form>
+      {% endif %}
+    </div>
+    <section class="card border border-base-300 bg-base-100">
+      <div class="card-body">
+        <h2 class="card-title">已开通应用</h2>
+        <ul class="list-disc pl-5">
+          {% for application in workspace.applications %}<li>{{ application.name }}</li>
+          {% else %}<li>当前租户没有已生效的应用。</li>{% endfor %}
+        </ul>
+      </div>
+    </section>
+    {% if workspace.may_read_organizations %}
+    <section class="card border border-base-300 bg-base-100">
+      <div class="card-body">
+        <h2 class="card-title">组织</h2>
+        <div class="overflow-x-auto">
+          <table class="table">
+            <thead><tr><th>名称</th><th>编码</th><th>状态</th></tr></thead>
+            <tbody>{% for org in workspace.organizations %}
+              <tr><td>{{ org.name }}</td><td>{{ org.code }}</td><td>{{ '启用' if org.enabled else '停用' }}</td></tr>
+            {% else %}<tr><td colspan="3">暂无组织</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+    {% else %}<p class="alert">当前账号没有可访问的已激活租户。</p>{% endif %}
+  {% endif %}
+  </main>
+</body>
+</html>

@@ -56,3 +56,22 @@ SELECT * FROM auth.list_tenant_users((platform.get_tenant('demo-retail')).id);
 | [安全设计](docs/SECURITY.md) | 数据库角色、可信上下文与隔离验收 |
 | [SQL 工程规范](docs/SQL_STANDARD.md) | 脚本分工、迁移及测试约定 |
 | [开发计划](docs/development/DEVELOPMENT_PLAN.md) | 六个开发阶段、完成条件及 Phase 01 执行顺序 |
+
+## Web 管理端
+
+开发管理端包含租户、应用目录、全局用户、租户成员、组织、角色与权限、配置和审计。页面入口为 `/app`，数据库须先通过项目迁移和可重复部署脚本初始化。
+
+在 PowerShell 中安装依赖并配置开发环境。
+
+~~~powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:MTAP_WEB_ADMIN_USER = 'operator'
+$env:MTAP_WEB_ADMIN_PASSWORD = '<替换为独立的高强度管理员凭据>'
+$env:MTAP_WEB_DATABASE_DSN = 'service=<配置了 mtap_admin 成员身份的 PostgreSQL 登录>'
+.\.venv\Scripts\python.exe -m uvicorn web.main:app --host 127.0.0.1
+~~~
+
+打开 [本地管理端](http://127.0.0.1:8000/app)，在平台登录页输入配置的管理员账号和密码。点击右上角「退出登录」结束会话。当前使用单管理员 HTTP Basic 做本地开发联调，部署前需接入正式身份认证和 HTTPS。前端依赖通过 CDN 加载。数据库调用文件在 `sql/web/`，设计及后续页面见 [Web 管理端开发设计](docs/development/WEB_APPLICATION_DESIGN.md)。
+
+Web ????????? V0010 ??????????????????????????????????????????????????? UUID ???????????????????????????
