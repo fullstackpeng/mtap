@@ -1,0 +1,70 @@
+{% set verbs = {'INSERT': '新增', 'UPDATE': '更新', 'DELETE': '移除'} %}
+{% set filters = dict(q=selection.q, resource=selection.resource, audit_action=selection.audit_action,
+                      date_from=selection.date_from, date_to=selection.date_to) %}
+<section class="card border bg-base-100">
+  <div class="tenant-panel space-y-4">
+    <h2 class="text-2xl font-semibold">操作日志</h2>
+    <form method="get" action="/app" class="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="action" value="portal">
+      <input type="hidden" name="section" value="audit">
+      <input type="hidden" name="tenant_id" value="{{ workspace.tenant_id }}">
+      <label class="fieldset"><span class="fieldset-legend">操作者</span>
+        <input class="input" name="q" value="{{ selection.q }}" maxlength="128" placeholder="用户名">
+      </label>
+      <label class="fieldset"><span class="fieldset-legend">对象</span>
+        <select class="select" name="resource">
+          <option value="">全部</option>
+          {% for code, label in audit_resources.items() %}
+          <option value="{{ code }}" {% if selection.resource == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="fieldset"><span class="fieldset-legend">操作</span>
+        <select class="select" name="audit_action">
+          <option value="">全部</option>
+          {% for code, label in verbs.items() %}
+          <option value="{{ code }}" {% if selection.audit_action == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="fieldset"><span class="fieldset-legend">开始日期</span>
+        <input class="input" type="date" name="date_from" value="{{ selection.date_from or '' }}" max="{{ selection.date_to or '' }}">
+      </label>
+      <label class="fieldset"><span class="fieldset-legend">结束日期</span>
+        <input class="input" type="date" name="date_to" value="{{ selection.date_to or '' }}" min="{{ selection.date_from or '' }}">
+      </label>
+      <button class="btn mb-1" type="submit">筛选</button>
+    </form>
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>时间 · {{ section_data.time_zone }}</th><th>操作者</th><th>操作</th><th>对象</th><th>变更详情</th></tr></thead>
+        <tbody>
+        {% for entry in section_data.entries %}
+          <tr>
+            <td class="whitespace-nowrap">{{ entry.time }}</td><td>{{ entry.actor }}</td>
+            <td>{{ verbs[entry.action] }}</td>
+            <td>{{ audit_resources[entry.resource] }}{% if entry.subject %}<div class="text-sm opacity-70">{{ entry.subject }}</div>{% endif %}</td>
+            <td>
+              <details>
+                <summary class="cursor-pointer">查看变更</summary>
+                {% for title, snapshot in [('变更前', entry.before), ('变更后', entry.after)] if snapshot %}
+                <p class="mt-2 font-semibold">{{ title }}</p>
+                <pre class="max-w-sm whitespace-pre-wrap break-all rounded border bg-base-200 p-2">{{ snapshot | tojson(indent=2) }}</pre>
+                {% endfor %}
+                {% if entry.request_id %}<p class="text-xs opacity-70">请求 {{ entry.request_id }}</p>{% endif %}
+              </details>
+            </td>
+          </tr>
+        {% else %}<tr><td colspan="5">暂无匹配的操作记录</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if selection.page > 1 or section_data.has_next %}
+    <nav class="flex items-center gap-2" aria-label="日志分页">
+      {% if selection.page > 1 %}<a class="btn btn-sm" href="{{ portal_url(workspace.tenant_id, 'audit', page=selection.page - 1, **filters) }}">上一页</a>{% endif %}
+      <span class="text-sm">第 {{ selection.page }} 页</span>
+      {% if section_data.has_next %}<a class="btn btn-sm" href="{{ portal_url(workspace.tenant_id, 'audit', page=selection.page + 1, **filters) }}">下一页</a>{% endif %}
+    </nav>
+    {% endif %}
+  </div>
+</section>

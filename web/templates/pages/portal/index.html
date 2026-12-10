@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MTAP 租户工作区</title>
+  {% include "layouts/assets.html" %}
+  <script src="{{ url_for('static', path='js/workspace.js') }}" defer></script>
+  <link rel="stylesheet" href="{{ url_for('static', path='css/tenant.css') }}">
+</head>
+<body class="tenant-shell min-h-screen bg-base-200">
+  <header class="tenant-header navbar flex-wrap gap-3 px-4 md:px-8">
+    <a class="text-lg font-semibold" href="/app?action=portal">MTAP 租户工作区</a>
+    {% if workspace %}
+    {% if workspace.tenants|length > 1 %}
+    <form class="flex items-center gap-2" method="get" action="/app">
+      <input type="hidden" name="action" value="portal">
+      <select class="select select-sm bg-white text-slate-900" name="tenant_id" aria-label="切换租户">
+        {% for tenant in workspace.tenants %}
+        <option value="{{ tenant.id }}" {% if tenant.id == workspace.tenant_id %}selected{% endif %}>{{ tenant.name }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-sm" type="submit">切换租户</button>
+    </form>
+    {% endif %}
+    <form class="ml-auto flex items-center gap-3" method="post" action="/app">
+      <a class="text-sm underline" href="{{ portal_url(workspace.tenant_id, 'account') }}">{{ workspace.display_name }} · 个人设置</a>
+      <input type="hidden" name="action" value="portal.logout"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn btn-sm" type="submit">退出</button>
+    </form>
+    {% endif %}
+  </header>
+  <main class="tenant-workspace mx-auto max-w-screen-2xl space-y-5 p-4 md:p-8">
+  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+  {% if success %}<div class="alert alert-success" role="status">{{ success }}</div>{% endif %}
+  {% if not workspace %}
+    <section class="card mx-auto max-w-md border border-base-300 bg-base-100">
+      <form class="card-body" method="post" action="/app">
+        <h1 class="card-title">租户登录</h1>
+        <input type="hidden" name="action" value="portal.login"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="fieldset"><span class="fieldset-legend">用户名</span>
+          <input class="input w-full" name="username" autocomplete="username" maxlength="128" required>
+        </label>
+        <label class="fieldset"><span class="fieldset-legend">密码</span>
+          <input class="input w-full" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+        </label>
+        <button class="btn btn-primary" type="submit">登录</button>
+        <a class="link text-sm" href="/app">平台后台</a>
+      </form>
+    </section>
+  {% else %}
+    {% if workspace.tenant_id %}
+    <div class="tenant-grid">
+      <nav class="tenant-nav rounded-box border border-base-300 bg-base-100 p-2 self-start" aria-label="工作区导航">
+        <h1 class="break-words px-3 py-2 text-base font-semibold">{{ workspace.tenant_name }}</h1>
+        {% if section == 'iot' %}
+        <ul class="menu w-full">
+          <li><a href="{{ portal_url(workspace.tenant_id) }}">返回工作区</a></li>
+          {% if section_data %}
+          {% for view, title, related in [('devices', '设备', ['devices', 'device', 'points']),
+                                           ('sites', '厂区', ['sites']), ('types', '设备类型', ['types', 'type'])] %}
+            {% if view == 'devices' or section_data.manage %}
+            <li><a href="{{ iot_url(workspace.tenant_id, view) }}"
+                {% if selection.view in related %}class="menu-active" aria-current="page"{% endif %}>{{ title }}</a></li>
+            {% endif %}
+          {% endfor %}
+          {% endif %}
+        </ul>
+        {% else %}
+        <ul class="menu w-full">
+          {% for key, label, visible in [
+            ('home', '应用', true), ('organizations', '组织', workspace.may_read_organizations or (access and access.can_manage)),
+            ('members', '成员', access is not none), ('invitations', '邀请记录', access is not none), ('roles', '角色与权限', access and access.can_manage),
+            ('audit', '操作日志', access and access.can_manage), ('settings', '租户设置', access and access.can_manage)] %}
+          {% if visible %}
+          <li><a href="{{ portal_url(workspace.tenant_id, key) }}" {% if section == key %}class="menu-active" aria-current="page"{% endif %}>{{ label }}</a></li>
+          {% endif %}
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </nav>
+      <div class="min-w-0 space-y-5">
+    {% if section == 'home' %}
+    <section class="card border border-base-300 bg-base-100">
+      <div class="card-body">
+        <h2 class="card-title">已开通应用</h2>
+        <ul class="list-disc pl-5">
+          {% for application in workspace.applications %}
+          <li>{% if application.code == 'iot' and workspace.can_open_iot %}
+            <a class="link font-semibold" href="{{ iot_url(workspace.tenant_id) }}">{{ application.name }}</a>
+          {% else %}{{ application.name }}{% endif %}</li>
+          {% else %}<li>当前租户没有已生效的应用。</li>{% endfor %}
+        </ul>
+      </div>
+    </section>
+    {% elif section == 'organizations' and section_data %}
+      {% include "pages/portal/organizations.html" %}
+    {% elif section == 'members' and access %}
+      {% include "pages/portal/members.html" %}
+    {% elif section == 'invitations' and access %}
+      {% include "pages/portal/invitations.html" %}
+    {% elif section == 'roles' and access and access.can_manage %}
+      {% include "pages/portal/roles.html" %}
+    {% elif section == 'audit' and section_data %}
+      {% include "pages/portal/audit.html" %}
+    {% elif section == 'settings' and section_data %}
+      {% include "pages/portal/settings.html" %}
+    {% elif section == 'account' and section_data %}
+      {% include "pages/portal/account.html" %}
+    {% elif section == 'iot' and section_data and not section_data.missing %}
+      {% include "pages/iot/index.html" %}
+    {% endif %}
+      </div>
+    </div>
+    {% elif section == 'account' and section_data %}
+      {% include "pages/portal/account.html" %}
+    {% else %}<p class="alert">当前账号没有可访问的已激活租户。</p>{% endif %}
+  {% endif %}
+  </main>
+  {% include "components/operation_confirmation.html" %}
+</body>
+</html>

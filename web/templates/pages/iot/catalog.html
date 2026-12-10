@@ -1,0 +1,97 @@
+<section class="card border bg-base-100">
+  <div class="tenant-panel space-y-4">
+    {% if view == 'sites' %}
+    <h2 class="text-2xl font-semibold">厂区</h2>
+    {% if editable %}
+    <form class="flex flex-wrap items-end gap-2" method="post" action="/app">
+      {{ fields('site_create') }}{{ identity_fields() }}
+      <button class="btn btn-primary mb-1" type="submit">新增厂区</button>
+    </form>
+    {% endif %}
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>编码</th><th>厂区</th><th>状态</th>{% if editable %}<th>操作</th>{% endif %}</tr></thead>
+        <tbody>
+        {% for site in data.sites %}
+        <tr><td>{{ site.code }}</td><td>{{ site.name }}</td><td>{{ '启用' if site.enabled else '停用' }}</td>
+          {% if editable %}<td>
+            <details>
+              <summary class="cursor-pointer">编辑</summary>
+              <form class="flex flex-wrap items-end gap-2" method="post" action="/app">
+                {{ fields('site_update', site.id) }}{{ identity_fields(site) }}{{ enabled_field(site) }}
+                <button class="btn btn-sm mb-2" type="submit">保存</button>
+              </form>
+            </details>
+          </td>{% endif %}
+        </tr>
+        {% else %}<tr><td colspan="4">暂无厂区</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% elif view == 'types' %}
+    <h2 class="text-2xl font-semibold">设备类型</h2>
+    {% if editable %}
+    <form class="flex flex-wrap items-end gap-2" method="post" action="/app">
+      {{ fields('type_create') }}{{ identity_fields() }}
+      <button class="btn btn-primary mb-1" type="submit">新增设备类型</button>
+    </form>
+    {% endif %}
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>编码</th><th>设备类型</th></tr></thead>
+        <tbody>
+        {% for item in data.types %}
+        <tr><td>{{ item.code }}</td><td><a class="link" href="{{ iot_url(tenant, 'type', type_id=item.id) }}">{{ item.name }}</a></td></tr>
+        {% else %}<tr><td colspan="2">暂无设备类型</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <a class="link text-sm" href="{{ iot_url(tenant, 'types') }}">返回设备类型</a>
+    <h2 class="text-2xl font-semibold">{{ detail.name }}</h2>
+    {% if editable %}
+    <form class="flex flex-wrap items-end gap-2" method="post" action="/app">
+      {{ fields('type_update', detail.id) }}{{ identity_fields(detail) }}
+      <button class="btn btn-sm mb-2" type="submit">保存名称</button>
+    </form>
+    {% endif %}
+    <h3 class="text-lg font-semibold">默认点位</h3>
+    <p class="text-sm opacity-70">新建设备时复制这里的模板。已有设备的点位可以在设备详情中维护。</p>
+    {% if editable %}
+    <details>
+      <summary class="cursor-pointer font-semibold">新增默认点位</summary>
+      <form class="flex flex-wrap items-end gap-2 pt-2" method="post" action="/app">
+        {{ fields('template_create', parent=detail.id) }}{{ point_fields() }}
+        <button class="btn btn-primary mb-1" type="submit">新增点位</button>
+      </form>
+    </details>
+    {% endif %}
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>编码</th><th>名称</th><th>值类型</th><th>单位</th><th>过期秒数</th>{% if editable %}<th>操作</th>{% endif %}</tr></thead>
+        <tbody>
+        {% for point in detail.points %}
+        <tr><td>{{ point.code }}</td><td>{{ point.name }}</td><td>{{ {'number':'数字', 'boolean':'布尔', 'text':'文本'}[point.value_type] }}</td>
+          <td>{{ point.unit or '—' }}</td><td>{{ point.stale_after_seconds or '—' }}</td>
+          {% if editable %}<td>
+            <details>
+              <summary class="cursor-pointer">编辑</summary>
+              <form class="flex flex-wrap items-end gap-2" method="post" action="/app">
+                {{ fields('template_update', point.id, detail.id) }}{{ point_fields(point) }}
+                <button class="btn btn-sm mb-2" type="submit">保存</button>
+              </form>
+            </details>
+            <form method="post" action="/app" data-confirm="删除后，新建的设备将不再复制此默认点位。"
+                  data-confirm-label="删除模板点位">
+              {{ fields('template_delete', point.id, detail.id) }}
+              <button class="btn btn-sm btn-ghost" type="submit">删除</button>
+            </form>
+          </td>{% endif %}
+        </tr>
+        {% else %}<tr><td colspan="6">暂无默认点位</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+</section>

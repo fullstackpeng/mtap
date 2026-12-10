@@ -1,0 +1,24 @@
+{% from "components/list.html" import back_link, form_link with context %}
+{% if error %}
+<div class="alert alert-error" role="alert">{{ error }}</div>
+{% if request.headers.get('HX-Request') != 'true' or request.headers.get('HX-History-Restore-Request') %}
+  <a class="btn mt-4" href="{{ url('tenant.list') }}">返回租户列表</a>
+{% endif %}
+{% else %}
+<div id="feedback" class="mb-4" aria-live="polite">
+  {% if notice %}<div class="alert alert-success">{{ notice }}</div>{% endif %}
+</div>
+{% if detail_view %}
+{% include "components/operation_detail.html" %}
+{% elif form_view %}
+<div class="space-y-4">
+  {{ back_link('返回上一级', url(current_action, **dict(dict(tenant_nav, **application_nav), **form_scope))) }}
+  <div class="max-w-3xl rounded-box border border-base-300 bg-base-100 p-5">
+    {% include "components/operation_form.html" %}
+  </div>
+</div>
+{% elif page_template %}
+{% include page_template %}
+{% endif %}
+{% include "components/operation_dialog.html" %}
+{% endif %}

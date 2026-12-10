@@ -1,0 +1,107 @@
+{% macro fields(operation, role_id='', target_id='') %}
+  <input type="hidden" name="action" value="portal.access">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="tenant_id" value="{{ workspace.tenant_id }}">
+  <input type="hidden" name="operation" value="{{ operation }}">
+  {% if role_id %}<input type="hidden" name="role_id" value="{{ role_id }}">{% endif %}
+  {% if target_id %}<input type="hidden" name="target_id" value="{{ target_id }}">{% endif %}
+{% endmacro %}
+<section class="card border border-base-300 bg-base-100">
+  <div class="card-body">
+    <h2 class="card-title">角色与权限</h2>
+    <ul class="flex flex-wrap gap-2">
+      {% for item in access.roles %}
+      <li><a class="btn btn-sm {{ 'btn-primary' if role and item.id == role.id else '' }}"
+        href="{{ portal_url(workspace.tenant_id, 'roles', item.id) }}"
+        {% if role and item.id == role.id %}aria-current="page"{% endif %}>{{ item.name }}</a></li>
+      {% else %}<li>暂无角色</li>{% endfor %}
+    </ul>
+    {% if not readonly %}
+    <form method="post" action="/app" class="flex flex-wrap items-end gap-2">
+      {{ fields('create') }}
+      <label class="fieldset"><span class="fieldset-legend">新角色编码</span>
+        <input class="input" name="code" maxlength="128" required>
+      </label>
+      <button class="btn btn-primary mb-1" type="submit">新建角色</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+{% if role %}
+{% set editable = not readonly and not role.protected %}
+<section class="card border border-base-300 bg-base-100">
+  <div class="card-body">
+    <h3 class="card-title">{{ role.name }}</h3>
+    <p class="text-sm opacity-70">{{ role.code }}</p>
+    {% if role.description %}<p>{{ role.description }}</p>{% endif %}
+    {% if role.protected %}<p>管理员角色由平台端维护。<a class="link" href="/app">打开平台后台</a></p>{% endif %}
+    {% if editable %}
+    <form method="post" action="/app" class="space-y-2">
+      {{ fields('profile', role.id) }}
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="fieldset"><span class="fieldset-legend">显示名称</span>
+          <input class="input w-full" name="name" value="{{ role.name }}" maxlength="128">
+        </label>
+        <label class="fieldset"><span class="fieldset-legend">角色说明</span>
+          <textarea class="textarea w-full" name="description" maxlength="500">{{ role.description or '' }}</textarea>
+        </label>
+      </div>
+      <button class="btn btn-sm" type="submit">保存角色资料</button>
+    </form>
+    <div class="flex flex-wrap items-end gap-3">
+      <form method="post" action="/app" class="flex flex-wrap items-end gap-2">
+        {{ fields('rename', role.id) }}
+        <label class="fieldset"><span class="fieldset-legend">角色编码</span>
+          <input class="input" name="code" value="{{ role.code }}" maxlength="128" required>
+        </label>
+        <button class="btn mb-1" type="submit">更新编码</button>
+      </form>
+      {% if not assigned and not granted %}
+      <form method="post" action="/app" class="mb-1">
+        {{ fields('delete', role.id) }}
+        <button class="btn btn-error btn-outline" type="submit">删除空角色</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+    <h4 class="mt-3 font-semibold">应用权限</h4>
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>应用</th><th>权限编码</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+        {% for permission in access.permissions if permission.enabled or permission.id in granted %}
+          {% set has_permission = permission.id in granted %}
+          <tr><td>{{ permission.application }}</td><td>{{ permission.code }}</td>
+            <td>{{ '应用已关闭' if not permission.enabled else ('已授予' if has_permission else '未授予') }}</td>
+            <td>{% if editable %}
+              <form method="post" action="/app">
+                {{ fields('revoke' if has_permission else 'grant', role.id, permission.id) }}
+                <button class="btn btn-sm" type="submit">{{ '撤销' if has_permission else '授予' }}</button>
+              </form>
+            {% endif %}</td></tr>
+        {% else %}<tr><td colspan="4">暂无可分配的应用权限</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <h4 class="mt-3 font-semibold">角色成员</h4>
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>成员</th><th>账号</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+        {% for member in access.members %}
+          {% set has_role = member.user_id in assigned %}
+          <tr><td>{{ member.display_name }}</td><td>{{ member.username }}</td>
+            <td>{{ '已分配' if has_role else '未分配' }}</td>
+            <td>{% if editable and (has_role or (member.user_enabled and member.membership_active)) %}
+              <form method="post" action="/app">
+                {{ fields('unassign' if has_role else 'assign', role.id, member.user_id) }}
+                <button class="btn btn-sm" type="submit">{{ '移除' if has_role else '分配' }}</button>
+              </form>
+            {% endif %}</td></tr>
+        {% else %}<tr><td colspan="4">暂无成员</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endif %}

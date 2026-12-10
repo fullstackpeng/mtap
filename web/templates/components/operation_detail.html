@@ -1,0 +1,19 @@
+{% from "components/list.html" import back_link with context %}
+<section class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5" aria-label="{{ detail_title }}">
+  {{ back_link('返回上一级', detail_back) }}
+  <h1 class="text-2xl font-semibold">{{ detail_title }}</h1>
+  {% if detail_rows %}
+  <dl class="space-y-3">
+    {% for label, value in detail_rows %}<div><dt class="font-medium">{{ label }}</dt><dd class="break-all">{{ value }}</dd></div>{% endfor %}
+  </dl>
+  {% endif %}
+  {% if detail_view == 'audit' %}
+    {% if change %}<div class="grid gap-4 md:grid-cols-2">
+      <div><h2 class="font-semibold">变更前</h2><pre class="mt-2 overflow-auto rounded-box bg-base-200 p-3">{{ change.before_data|tojson(indent=2) }}</pre></div>
+      <div><h2 class="font-semibold">变更后</h2><pre class="mt-2 overflow-auto rounded-box bg-base-200 p-3">{{ change.after_data|tojson(indent=2) }}</pre></div>
+    </div>{% else %}<p>该操作暂无变更快照。</p>{% endif %}
+  {% elif detail_view == 'config' %}
+    <dl class="space-y-3"><div><dt class="font-medium">当前生效值</dt><dd><code>{{ config.value|tojson }}</code></dd></div>
+      <div><dt class="font-medium">默认值</dt><dd><code>{{ config.default_value|tojson }}</code></dd></div></dl>
+  {% endif %}
+</section>

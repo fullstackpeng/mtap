@@ -1,0 +1,138 @@
+{% macro fields(operation, org_id='') %}
+  <input type="hidden" name="action" value="portal.organization">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="tenant_id" value="{{ workspace.tenant_id }}">
+  <input type="hidden" name="operation" value="{{ operation }}">
+  {% if org_id %}<input type="hidden" name="org_id" value="{{ org_id }}">{% endif %}
+{% endmacro %}
+{% set editable = access and access.can_manage and not readonly %}
+{% set current = section_data.tree | selectattr('id', 'equalto', selection.org_id|string) | first %}
+<section class="card border bg-base-100">
+  <div class="tenant-panel space-y-4">
+    <h2 class="text-2xl font-semibold">组织</h2>
+    {% if editable %}
+    <details>
+      <summary class="cursor-pointer font-semibold">新增组织</summary>
+      <form class="flex flex-wrap items-end gap-2 pt-2" method="post" action="/app">
+        {{ fields('create') }}
+        <label class="fieldset"><span class="fieldset-legend">编码</span><input class="input" name="code" maxlength="128" required></label>
+        <label class="fieldset"><span class="fieldset-legend">名称</span><input class="input" name="name" maxlength="128" required></label>
+        <label class="fieldset"><span class="fieldset-legend">上级组织</span>
+          <select class="select" name="parent_id">
+            <option value="">顶级组织</option>
+            {% for org in section_data.tree %}<option value="{{ org.id }}">{{ '　' * org.depth }}{{ org.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <button class="btn btn-primary mb-1" type="submit">创建组织</button>
+      </form>
+    </details>
+    {% endif %}
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>名称</th><th>编码</th><th>状态</th>{% if access and access.can_manage %}<th>操作</th>{% endif %}</tr></thead>
+        <tbody>
+        {% for org in section_data.tree %}
+          <tr>
+            <td style="padding-inline-start: {{ 1 + [org.depth, 12]|min }}rem">{{ org.name }}</td>
+            <td>{{ org.code }}</td><td>{{ '有效' if org.enabled else '已停用' }}</td>
+            {% if access and access.can_manage %}
+            <td><a class="btn btn-sm btn-ghost" href="{{ portal_url(workspace.tenant_id, 'organizations', org_id=org.id) }}"
+              {% if current and current.id == org.id %}aria-current="true"{% endif %}>查看详情</a></td>
+            {% endif %}
+          </tr>
+        {% else %}<tr><td colspan="4">暂无组织</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% if current and access and access.can_manage %}
+<section class="card border bg-base-100">
+  <div class="tenant-panel space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h3 class="text-xl font-semibold">{{ current.name }}</h3>
+      <a class="btn btn-sm btn-ghost" href="{{ portal_url(workspace.tenant_id, 'members', org_id=current.id) }}">在成员列表查看</a>
+    </div>
+    {% if editable %}
+    <div class="flex flex-wrap items-end gap-4">
+      <form class="flex flex-wrap items-end gap-2" method="post" action="/app">
+        {{ fields('rename', current.id) }}
+        <label class="fieldset"><span class="fieldset-legend">组织名称</span>
+          <input class="input" name="name" value="{{ current.name }}" maxlength="128" required>
+        </label>
+        <button class="btn btn-sm mb-2" type="submit">保存名称</button>
+      </form>
+      <form class="flex flex-wrap items-end gap-2" method="post" action="/app">
+        {{ fields('move', current.id) }}
+        <label class="fieldset"><span class="fieldset-legend">上级组织</span>
+          <select class="select" name="parent_id">
+            <option value="">顶级组织</option>
+            {% for org in section_data.tree if org.id != current.id %}
+            <option value="{{ org.id }}" {% if current.parent_id == org.id %}selected{% endif %}>{{ '　' * org.depth }}{{ org.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="btn btn-sm mb-2" type="submit">调整上级</button>
+      </form>
+      <form method="post" action="/app" class="mb-2"
+            {% if current.enabled %}data-confirm="停用后，此组织无法加入新成员，已有归属会保留。" data-confirm-label="停用组织"{% endif %}>
+        {{ fields('disable' if current.enabled else 'enable', current.id) }}
+        <button class="btn btn-sm btn-outline" type="submit">{{ '停用组织' if current.enabled else '启用组织' }}</button>
+      </form>
+    </div>
+    {% endif %}
+    <h4 class="font-semibold">组织成员</h4>
+    {% set assigned = section_data.memberships | selectattr('organization_id', 'equalto', current.id) | map(attribute='user_id') | list %}
+    {% if editable and current.enabled %}
+    <form class="flex flex-wrap items-end gap-2" method="post" action="/app">
+      {{ fields('add', current.id) }}
+      <label class="fieldset"><span class="fieldset-legend">从租户成员中选择</span>
+        <select class="select" name="user_id" required>
+          <option value="">请选择</option>
+          {% for item in access.members if item.membership_active and item.user_enabled and item.user_id not in assigned %}
+          <option value="{{ item.user_id }}">{{ item.display_name }} · {{ item.username }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="btn btn-primary btn-sm mb-2" type="submit">加入组织</button>
+    </form>
+    {% endif %}
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>成员</th><th>用户名</th><th>操作</th></tr></thead>
+        <tbody>
+        {% for item in access.members if item.user_id in assigned %}
+        <tr>
+          <td><a class="link" href="{{ portal_url(workspace.tenant_id, 'members', member_id=item.user_id) }}">{{ item.display_name }}</a></td>
+          <td>{{ item.username }}</td>
+          <td class="flex flex-wrap gap-2">
+            {% if editable %}
+            {% if item.membership_active and item.user_enabled and section_data.tree | selectattr('enabled') | rejectattr('id', 'equalto', current.id) | list %}
+            <form class="flex gap-2" method="post" action="/app">
+              {{ fields('transfer') }}
+              <input type="hidden" name="source_id" value="{{ current.id }}">
+              <input type="hidden" name="user_id" value="{{ item.user_id }}">
+              <select class="select select-sm" name="org_id" aria-label="目标组织" required>
+                <option value="">选择目标组织</option>
+                {% for org in section_data.tree if org.enabled and org.id != current.id %}
+                <option value="{{ org.id }}">{{ '　' * org.depth }}{{ org.name }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn btn-sm" type="submit">调动</button>
+            </form>
+            {% endif %}
+            <form method="post" action="/app" data-confirm="此成员将从当前组织移除。" data-confirm-label="移除组织成员">
+              {{ fields('remove', current.id) }}
+              <input type="hidden" name="user_id" value="{{ item.user_id }}">
+              <button class="btn btn-sm btn-ghost" type="submit">移除</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}<tr><td colspan="3">暂无组织成员</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endif %}

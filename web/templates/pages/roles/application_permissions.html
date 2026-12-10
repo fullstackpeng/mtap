@@ -1,0 +1,10 @@
+{% from "components/list.html" import action_link, back_link, enabled_search, form_link, pagination as pager, status, scoped_search, account_status, link with context %}
+{% from "pages/roles/_permissions.html" import permissions with context %}
+<section class="space-y-4" aria-label="应用权限">
+  <h1 class="text-3xl font-semibold">应用权限</h1>
+  {{ back_link('返回应用目录', application_back) }}
+  {{ scoped_search(section, filters, dict(application_nav, application_id=application_id), '权限编码') }}
+  <div role="group" aria-label="应用权限操作">{{ form_link('permission_register', primary=true, application_id=application_id, return_q=filters.q, return_page=pagination.page_number, return_page_size=filters.page_size) }}</div>
+  {{ permissions(records) }}
+  {{ pager(section, dict(application_nav, application_id=application_id, q=filters.q), pagination, page_numbers, filters.page_size) }}
+</section>

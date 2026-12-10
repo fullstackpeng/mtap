@@ -9,7 +9,7 @@ DECLARE
 BEGIN
     FOREACH role_name IN ARRAY ARRAY[
         'mtap_owner', 'mtap_migrator', 'mtap_admin',
-        'mtap_runtime', 'mtap_readonly', 'mtap_auditor'
+        'mtap_runtime', 'mtap_readonly', 'mtap_auditor', 'mtap_iot_ingest'
     ] LOOP
         IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
             EXECUTE pg_catalog.format(

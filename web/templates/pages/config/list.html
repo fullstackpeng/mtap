@@ -1,0 +1,34 @@
+{% from "components/list.html" import action_link, back_link, enabled_search, form_link, pagination as pager, status, scoped_search, account_status, link with context %}
+<section class="space-y-4" aria-label="{{ "配置" if tenant else "系统配置" }}">
+  {% if not tenant %}<h1 class="text-3xl font-semibold">系统配置</h1>{% endif %}
+  {% set scope_fields = {'code': tenant.code, 'application_id': application_id} if tenant and application_id else ({'code': tenant.code} if tenant else {}) %}
+  {{ scoped_search(section, filters, scope_fields, '配置键或说明') }}
+  {% if tenant %}<div class="flex flex-wrap gap-3">
+    {{ link('租户配置', url(section, code=tenant.code)) }}
+    {% if application_id %}
+      {{ back_link('返回租户应用', url('tenant.applications', code=tenant.code, **tenant_nav)) }}
+      <span>{{ application_name }}</span>
+    {% endif %}
+  </div>{% endif %}
+  <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+    <table class="table table-zebra">
+      <thead class="bg-base-200/70"><tr><th>配置键</th><th>当前生效值</th><th>{{ "当前层覆盖" if tenant else "系统值" }}</th><th>默认值</th><th>来源</th><th class="text-right">操作</th></tr></thead>
+      <tbody>{% for row in records %}
+        <tr><td><code>{{ row.key }}</code>{% if row.description %}<p>{{ row.description }}</p>{% endif %}</td>
+          <td><code>{{ row.value|tojson }}</code></td>
+          {% set scope = 'tenant_application' if application_id else ('tenant' if tenant else 'system') %}
+          <td>{% if row.source_scope == scope %}<code>{{ row.value|tojson }}</code>{% else %}继承上级{% endif %}</td>
+          <td><code>{{ row.default_value|tojson }}</code></td>
+          <td>{{ {'tenant_application': '租户应用', 'tenant': '租户', 'system': '系统'}[row.source_scope] }}</td>
+          <td><div class="flex flex-wrap justify-end gap-1">
+            {{ action_link('查看', url('operation.detail', source='config', key=row.key, code=tenant.code if tenant else '', application_id=application_id or '', return_q=filters.q, return_page=pagination.page_number, return_page_size=filters.page_size, **tenant_nav)) }}
+            {% if tenant %}
+              {{ form_link('config_set', '编辑', code=tenant.code, application_id=application_id or '', key=row.key, return_q=filters.q, return_page=pagination.page_number, return_page_size=filters.page_size) }}
+              {% if row.source_scope == scope %}{{ form_link('config_clear', '恢复继承', code=tenant.code, application_id=application_id or '', key=row.key, return_q=filters.q, return_page=pagination.page_number, return_page_size=filters.page_size) }}{% endif %}
+            {% else %}{{ form_link('system_config_set', '编辑', key=row.key, return_q=filters.q, return_page=pagination.page_number, return_page_size=filters.page_size) }}{% endif %}
+          </div></td></tr>
+      {% else %}<tr><td colspan="6">暂无配置</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {{ pager(section, dict(scope_fields, q=filters.q), pagination, page_numbers, filters.page_size) }}
+</section>

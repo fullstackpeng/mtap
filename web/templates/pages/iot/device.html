@@ -1,0 +1,75 @@
+<section class="card border bg-base-100">
+  <div class="tenant-panel space-y-4">
+    <a class="link text-sm" href="{{ iot_url(tenant) }}">返回设备列表</a>
+    <h2 class="text-2xl font-semibold">{{ detail.name }}</h2>
+    <dl class="grid gap-3 sm:grid-cols-4">
+      <div><dt class="text-sm opacity-70">设备编码</dt><dd>{{ detail.code }}</dd></div>
+      <div><dt class="text-sm opacity-70">厂区</dt><dd>{{ detail.site }}</dd></div>
+      <div><dt class="text-sm opacity-70">设备类型</dt><dd>{{ detail.type }}</dd></div>
+      <div><dt class="text-sm opacity-70">状态</dt><dd>{{ '厂区停用' if not detail.site_enabled else ('启用' if detail.enabled else '停用') }}</dd></div>
+    </dl>
+    {% if data.manage %}
+    <nav class="tabs tabs-border" aria-label="设备详情">
+      <a class="tab {{ 'tab-active' if view == 'device' }}" href="{{ iot_url(tenant, 'device', device_id=detail.id) }}">实时数据</a>
+      <a class="tab {{ 'tab-active' if view == 'points' }}" href="{{ iot_url(tenant, 'points', device_id=detail.id) }}">设备与点位配置</a>
+    </nav>
+    {% endif %}
+    {% if view == 'device' %}
+      <h3 class="text-lg font-semibold">实时数据</h3>
+      {% if detail.read_values %}
+      <p id="iot-live-status" class="text-sm opacity-70" aria-live="polite">正在连接实时更新…</p>
+      <div class="overflow-x-auto">
+        <table class="table">
+          <thead><tr><th>数据点</th><th>当前值</th><th>单位</th><th>采集时间</th><th>更新时间</th><th>状态</th></tr></thead>
+          <tbody id="iot-live-values" data-source="{{ url_for('events') }}?tenant_id={{ tenant }}&amp;device_id={{ detail.id }}">
+            {% for point in data.snapshot %}
+              <tr><td>{{ point.name }}</td><td>{{ point.value if point.value is not none else '—' }}</td>
+                <td>{{ point.unit or '—' }}</td><td>{{ point.observed_at or '—' }}</td><td>{{ point.received_at or '—' }}</td>
+                <td>{{ {'current':'已更新', 'stale':'已过期', 'waiting':'待上报', 'unbound':'未绑定', 'disabled':'停用'}[point.state] }}</td>
+              </tr>
+            {% else %}<tr><td colspan="6">暂无数据点</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <script src="{{ url_for('static', path='js/iot-live.js') }}" defer></script>
+      {% else %}<p>当前账号需要实时数据查看权限。</p>{% endif %}
+    {% else %}
+      {% if editable %}
+      <form class="flex flex-wrap items-end gap-2" method="post" action="/app">
+        {{ fields('device_update', detail.id) }}{{ identity_fields(detail) }}{{ site_field(detail.site_id) }}{{ enabled_field(detail) }}
+        <button class="btn btn-sm mb-2" type="submit">保存设备</button>
+      </form>
+      <details>
+        <summary class="cursor-pointer font-semibold">新增设备点位</summary>
+        <form class="flex flex-wrap items-end gap-2 pt-2" method="post" action="/app">
+          {{ fields('point_create', parent=detail.id) }}{{ point_fields(bound=true) }}
+          <button class="btn btn-primary mb-1" type="submit">新增点位</button>
+        </form>
+      </details>
+      <p class="text-sm opacity-70">每个 MQTT key 只能绑定一个点位。修改绑定或值类型会清除旧的当前值。</p>
+      {% endif %}
+      <div class="overflow-x-auto">
+        <table class="table">
+          <thead><tr><th>编码</th><th>名称</th><th>值类型</th><th>单位</th><th>MQTT key</th><th>过期秒数</th><th>状态</th>{% if editable %}<th>操作</th>{% endif %}</tr></thead>
+          <tbody>
+          {% for point in detail.points %}
+            <tr><td>{{ point.code }}</td><td>{{ point.name }}</td><td>{{ {'number':'数字', 'boolean':'布尔', 'text':'文本'}[point.value_type] }}</td>
+              <td>{{ point.unit or '—' }}</td><td class="break-all">{{ point.mqtt_key or '未绑定' }}</td>
+              <td>{{ point.stale_after_seconds or '—' }}</td><td>{{ '启用' if point.enabled else '停用' }}</td>
+              {% if editable %}<td>
+                <details>
+                  <summary class="cursor-pointer">编辑</summary>
+                  <form class="flex flex-wrap items-end gap-2" method="post" action="/app">
+                    {{ fields('point_update', point.id, detail.id) }}{{ point_fields(point, true) }}
+                    <button class="btn btn-sm mb-2" type="submit">保存</button>
+                  </form>
+                </details>
+              </td>{% endif %}
+            </tr>
+          {% else %}<tr><td colspan="8">暂无设备点位</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+</section>

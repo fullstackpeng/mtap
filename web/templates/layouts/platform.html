@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MTAP 平台管理</title>
+  <script src="{{ url_for('static', path='js/workspace.js') }}"></script>
+  {% include "layouts/assets.html" %}
+  <link rel="stylesheet" href="{{ url_for('static', path='css/workspace.css') }}">
+</head>
+<body class="bg-base-200 min-h-screen" hx-history="false">
+  <div class="drawer lg:drawer-open">
+    <input id="navigation" type="checkbox" class="drawer-toggle">
+    <div class="drawer-content min-w-0">
+      <header class="navbar bg-base-100 border-b border-base-300 px-4 md:px-8">
+        <label for="navigation" class="btn btn-ghost lg:hidden">菜单</label>
+        <a class="link link-hover" href="{{ url('tenant.list') }}">平台管理</a>
+        <div class="ml-auto flex flex-wrap items-center justify-end gap-3">
+          <a class="link link-hover" href="{{ url('portal') }}">租户工作区</a>
+          <span>{{ username }}</span>
+          <form method="post" action="/app">
+            <input type="hidden" name="action" value="admin.logout">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn btn-outline btn-sm" type="submit">退出登录</button>
+          </form>
+        </div>
+      </header>
+      <main id="workspace" x-data class="w-full min-w-0 px-4 py-6 sm:px-6 xl:px-8">
+        {% include "layouts/workspace.html" %}
+      </main>
+    </div>
+    <aside class="drawer-side">
+      <label for="navigation" aria-label="关闭菜单" class="drawer-overlay"></label>
+      <nav class="min-h-full w-56 bg-base-100 border-r border-base-300 p-4" aria-label="主导航">
+        <div class="px-3 py-4 text-xl font-semibold">MTAP</div>
+        <ul class="menu w-full">
+          {% for action, label, active in [
+            ('tenant.list', '租户', current_action and current_action.startswith('tenant.')),
+            ('application.list', '应用目录', current_action and current_action.startswith('application.')),
+            ('user.list', '全局用户', current_action == 'user.list'),
+            ('config.system', '系统配置', current_action == 'config.system'),
+            ('admin.list', '后台管理员', current_action == 'admin.list'),
+            ('audit.list', '审计', current_action == 'audit.list')
+          ] %}
+          <li><a {% if active %}class="menu-active" aria-current="page"{% endif %}
+                 href="{{ url(action) }}">{{ label }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+    </aside>
+  </div>
+  {% include "components/operation_confirmation.html" %}
+</body>
+</html>

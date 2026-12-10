@@ -1,0 +1,48 @@
+.tenant-shell {
+    --tenant-line: #dce3ec;
+    background: #f3f6fa;
+    color: #17253c;
+}
+
+.tenant-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    min-height: 3.75rem;
+    color: #f8fafc;
+    background: #152641;
+}
+
+.tenant-grid {
+    display: grid;
+    gap: 1.5rem;
+}
+
+.tenant-nav {
+    border-color: var(--tenant-line);
+}
+
+.tenant-nav .menu-active {
+    background: #e9f0ff;
+    color: #1d438b;
+    font-weight: 600;
+}
+
+.tenant-workspace .card {
+    border-color: var(--tenant-line);
+    border-radius: .625rem;
+}
+
+.tenant-workspace .table thead {
+    background: #f3f6fa;
+    color: #33465e;
+}
+
+.tenant-panel {
+    padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+@media (min-width: 768px) {
+    .tenant-grid { grid-template-columns: 13rem minmax(0, 1fr); }
+    .tenant-nav { position: sticky; top: 5rem; }
+}

@@ -1,0 +1,25 @@
+{% from "components/list.html" import form_link, status, scoped_search, pagination as pager with context %}
+<section class="space-y-4" aria-label="后台管理员">
+  <h1 class="text-3xl font-semibold tracking-tight">后台管理员</h1>
+  {{ scoped_search('admin.list', filters, {}, '管理员登录名') }}
+  {% set return_params = {'return_q': filters.q, 'return_page': pagination.page_number, 'return_page_size': filters.page_size} %}
+  <div role="group" aria-label="管理员操作">{{ form_link('admin.create', primary=true, **return_params) }}</div>
+  <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+    <table class="table table-zebra">
+      <thead class="bg-base-200/70"><tr><th>登录名</th><th>账号状态</th><th>管理方式</th><th class="text-right">操作</th></tr></thead>
+      <tbody>
+      {% for row in records %}
+      <tr><td>{{ row.username }}</td>
+        <td>{{ status('启用' if row.enabled else '停用', 'good' if row.enabled else 'bad') }}</td><td>{{ '本地配置' if row.bootstrap else '管理端' }}</td>
+        <td><div class="flex flex-wrap justify-end gap-1">
+          {% if row.bootstrap %}—{% else %}
+          {{ form_link('admin.reset', '修改密码', username=row.username, **return_params) }}
+          {% if row.username != username %}{{ form_link('admin.status', '停用' if row.enabled else '启用', username=row.username, enabled='false' if row.enabled else 'true', **return_params) }}{% endif %}
+          {% endif %}
+        </div></td></tr>
+      {% else %}<tr><td colspan="4" class="py-8 text-center">没有符合条件的管理员</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager('admin.list', {'q': filters.q}, pagination, page_numbers, filters.page_size) }}
+</section>

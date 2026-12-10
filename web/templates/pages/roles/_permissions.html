@@ -1,0 +1,21 @@
+{% from "components/list.html" import action_link, form_link with context %}
+{% macro permissions(rows) %}
+  <table class="table table-zebra">
+    <thead class="bg-base-200/70"><tr><th>权限编码</th><th class="text-right">操作</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr><td>{{ row.code }}</td>
+        <td class="text-right">
+          {% if detail and tenant %}
+          {{ form_link('permission_revoke', '撤销', code=tenant.code, role_id=detail.id, application_id=row.application_id, permission_id=row.id, return_role_id=detail.id, return_q=filters.q,
+            return_page=pagination.page_number, return_page_size=filters.page_size) }}
+          {% endif %}
+          {% set scope = dict(tenant_nav, code=tenant.code, role_id=detail.id) if detail and tenant else application_nav %}
+          {{ action_link('查看', url('operation.detail', source='permission', application_id=row.application_id,
+            permission_id=row.id, return_q=filters.q, return_page=pagination.page_number,
+            return_page_size=filters.page_size, **scope)) }}
+        </td></tr>
+    {% else %}<tr><td colspan="2">暂无权限记录</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% endmacro %}

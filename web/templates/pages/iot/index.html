@@ -1,0 +1,123 @@
+{% set tenant = workspace.tenant_id %}
+{% set view = selection.view %}
+{% set data = section_data %}
+{% set detail = data.detail %}
+{% set editable = data.manage and not readonly %}
+{% macro fields(operation, target='', parent='') %}
+  <input type="hidden" name="action" value="portal.iot">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="tenant_id" value="{{ tenant }}">
+  <input type="hidden" name="view" value="{{ view }}">
+  <input type="hidden" name="operation" value="{{ operation }}">
+  {% if target %}<input type="hidden" name="id" value="{{ target }}">{% endif %}
+  {% if parent %}<input type="hidden" name="parent_id" value="{{ parent }}">{% endif %}
+  {% if view == 'type' %}<input type="hidden" name="type_id" value="{{ detail.id }}">{% endif %}
+  {% if view in ['device', 'points'] %}<input type="hidden" name="device_id" value="{{ detail.id }}">{% endif %}
+{% endmacro %}
+{% macro identity_fields(item=none) %}
+  {% if not item %}
+  <label class="fieldset"><span class="fieldset-legend">编码</span><input class="input" name="code" maxlength="128" required></label>
+  {% endif %}
+  <label class="fieldset"><span class="fieldset-legend">名称</span>
+    <input class="input" name="name" value="{{ item.name if item else '' }}" maxlength="128" required>
+  </label>
+{% endmacro %}
+{% macro enabled_field(item) %}
+  <label class="fieldset"><span class="fieldset-legend">状态</span>
+    <select class="select" name="enabled"><option value="true" {% if item.enabled %}selected{% endif %}>启用</option>
+      <option value="false" {% if not item.enabled %}selected{% endif %}>停用</option></select>
+  </label>
+{% endmacro %}
+{% macro site_field(selected=none, optional=false) %}
+  <label class="fieldset"><span class="fieldset-legend">厂区</span>
+    <select class="select" name="site_id" {% if not optional %}required{% endif %}>
+      <option value="">{{ '全部厂区' if optional else '请选择厂区' }}</option>
+      {% for site in data.sites if optional or site.enabled or site.id == selected %}
+      <option value="{{ site.id }}" {% if site.id == selected|string %}selected{% endif %}>{{ site.name }}{% if not site.enabled %}（停用）{% endif %}</option>
+      {% endfor %}
+    </select>
+  </label>
+{% endmacro %}
+{% macro type_field(selected=none, optional=false) %}
+  <label class="fieldset"><span class="fieldset-legend">设备类型</span>
+    <select class="select" name="type_id" {% if not optional %}required{% endif %}>
+      <option value="">{{ '全部类型' if optional else '请选择设备类型' }}</option>
+      {% for item in data.types %}<option value="{{ item.id }}" {% if item.id == selected|string %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+    </select>
+  </label>
+{% endmacro %}
+{% macro point_fields(item=none, bound=false) %}
+  {{ identity_fields(item) }}
+  <label class="fieldset"><span class="fieldset-legend">值类型</span>
+    <select class="select" name="value_type">
+      {% for value, label in [('number', '数字'), ('boolean', '布尔'), ('text', '文本')] %}
+      <option value="{{ value }}" {% if item and item.value_type == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="fieldset"><span class="fieldset-legend">单位</span><input class="input w-24" name="unit" maxlength="32" value="{{ item.unit if item else '' }}"></label>
+  <label class="fieldset"><span class="fieldset-legend">过期秒数</span>
+    <input class="input w-32" type="number" name="stale_after_seconds" min="1" max="604800"
+           value="{{ item.stale_after_seconds or '' if item else '' }}" placeholder="可留空">
+  </label>
+  {% if bound %}
+  <label class="fieldset"><span class="fieldset-legend">MQTT key</span>
+    <input class="input" name="mqtt_key" maxlength="256" value="{{ item.mqtt_key or '' if item else '' }}">
+  </label>
+  {% if item %}{{ enabled_field(item) }}{% endif %}
+  {% endif %}
+{% endmacro %}
+
+{% if view == 'devices' %}
+<section class="card border bg-base-100">
+  <div class="tenant-panel space-y-4">
+    <h2 class="text-2xl font-semibold">设备</h2>
+    <form class="flex flex-wrap items-end gap-2" method="get" action="/app">
+      <input type="hidden" name="action" value="portal"><input type="hidden" name="section" value="iot">
+      <input type="hidden" name="tenant_id" value="{{ tenant }}">
+      <label class="fieldset"><span class="fieldset-legend">设备名称或编码</span>
+        <input class="input" name="q" value="{{ selection.q }}" maxlength="128">
+      </label>
+      {{ site_field(selection.site_id, true) }}{{ type_field(selection.type_id, true) }}
+      <button class="btn mb-1" type="submit">筛选</button>
+    </form>
+    {% if editable %}
+    {% if data.sites | selectattr('enabled') | list and data.types %}
+    <details>
+      <summary class="cursor-pointer font-semibold">新增设备</summary>
+      <form class="flex flex-wrap items-end gap-2 pt-2" method="post" action="/app">
+        {{ fields('device_create') }}{{ identity_fields() }}{{ site_field() }}{{ type_field() }}
+        <button class="btn btn-primary mb-1" type="submit">创建设备</button>
+      </form>
+    </details>
+    {% else %}
+      <p class="text-sm">创建设备前，请先设置<a class="link" href="{{ iot_url(tenant, 'sites') }}">厂区</a>与<a class="link" href="{{ iot_url(tenant, 'types') }}">设备类型</a>。</p>
+    {% endif %}
+    {% endif %}
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>设备</th><th>厂区</th><th>设备类型</th><th>状态</th></tr></thead>
+        <tbody>
+        {% for device in data.devices %}
+          <tr><td><a class="link font-semibold" href="{{ iot_url(tenant, 'device', device_id=device.id) }}">{{ device.name }}</a>
+            <div class="text-sm opacity-70">{{ device.code }}</div></td>
+            <td>{{ device.site }}</td><td>{{ device.type }}</td><td>{{ '启用' if device.enabled else '停用' }}</td></tr>
+        {% else %}<tr><td colspan="4">暂无匹配设备</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if selection.page > 1 or data.has_next %}
+    <nav class="flex items-center gap-2" aria-label="设备分页">
+      {% set filters = dict(q=selection.q, site_id=selection.site_id, type_id=selection.type_id) %}
+      {% if selection.page > 1 %}<a class="btn btn-sm" href="{{ iot_url(tenant, page=selection.page - 1, **filters) }}">上一页</a>{% endif %}
+      <span>第 {{ selection.page }} 页</span>
+      {% if data.has_next %}<a class="btn btn-sm" href="{{ iot_url(tenant, page=selection.page + 1, **filters) }}">下一页</a>{% endif %}
+    </nav>
+    {% endif %}
+  </div>
+</section>
+{% elif view in ('sites', 'types', 'type') %}
+  {% include "pages/iot/catalog.html" %}
+{% else %}
+  {% include "pages/iot/device.html" %}
+{% endif %}

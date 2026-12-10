@@ -24,7 +24,11 @@ $lateMigrations = @(
     'V0008__init_audit.sql',
     'V0009__reserve_extension_schemas.sql',
     'V0010__web_identities.sql',
-    'V0011__web_admin_sessions.sql'
+    'V0011__web_admin_sessions.sql',
+    'V0012__tenant_invitations.sql',
+    'V0013__tenant_member_management.sql',
+    'V0014__tenant_workspace_settings.sql',
+    'V0015__iot.sql'
 )
 $lateArguments = for ($index = 0; $index -lt $lateMigrations.Count; $index++) {
     $filename = $lateMigrations[$index]

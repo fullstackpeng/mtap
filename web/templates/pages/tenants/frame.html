@@ -1,0 +1,27 @@
+{% from "components/list.html" import back_link with context %}
+<section class="space-y-6">
+  {{ back_link('返回租户列表', tenant_back) }}
+  <header class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-3xl font-semibold">{{ tenant.name }}</h1>
+      <p class="mt-1 text-base-content/70">{{ tenant.code }}</p>
+    </div>
+    <span class="font-semibold {{ status_colors[tenant.status] }}">{{ statuses[tenant.status] }}</span>
+  </header>
+  <nav class="tabs tabs-border" aria-label="租户详情">
+    {% for action, label in [
+      ('tenant.detail', '概览'),
+      ('tenant.applications', '应用'),
+      ('tenant.members', '成员'),
+      ('tenant.organizations', '组织'),
+      ('tenant.roles', '角色与权限'),
+      ('tenant.config', '配置')
+    ] %}
+    {% set href = url(action, code=tenant.code, **tenant_nav) %}
+    {% set selected = action == current_action %}
+    <a class="tab{% if selected %} tab-active{% endif %}" {% if selected %}aria-current="page"{% endif %}
+       href="{{ href }}" hx-get="{{ href }}" hx-target="#workspace" hx-push-url="true">{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% include tenant_template %}
+</section>

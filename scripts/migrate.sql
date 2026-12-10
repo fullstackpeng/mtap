@@ -32,6 +32,10 @@ SELECT NOT (EXISTS (
         OR (version = 9 AND filename = 'V0009__reserve_extension_schemas.sql' AND checksum = :'v0009_checksum')
         OR (version = 10 AND filename = 'V0010__web_identities.sql' AND checksum = :'v0010_checksum')
         OR (version = 11 AND filename = 'V0011__web_admin_sessions.sql' AND checksum = :'v0011_checksum')
+        OR (version = 12 AND filename = 'V0012__tenant_invitations.sql' AND checksum = :'v0012_checksum')
+        OR (version = 13 AND filename = 'V0013__tenant_member_management.sql' AND checksum = :'v0013_checksum')
+        OR (version = 14 AND filename = 'V0014__tenant_workspace_settings.sql' AND checksum = :'v0014_checksum')
+        OR (version = 15 AND filename = 'V0015__iot.sql' AND checksum = :'v0015_checksum')
     )
 ) OR (
     EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 2)
@@ -54,6 +58,14 @@ SELECT NOT (EXISTS (
     AND NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 9)
     OR EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 11)
     AND NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 10)
+    OR EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 12)
+    AND NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 11)
+    OR EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 13)
+    AND NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 12)
+    OR EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 14)
+    AND NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 13)
+    OR EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 15)
+    AND NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 14)
 )) AS history_valid \gset
 \if :history_valid
 \else
@@ -163,6 +175,42 @@ SELECT NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 11) A
 
 
 
+SELECT NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 12) AS pending \gset
+\if :pending
+    BEGIN;
+    \ir ../sql/migrations/V0012__tenant_invitations.sql
+    INSERT INTO mtap_meta.schema_migrations (version, filename, checksum)
+    VALUES (12, 'V0012__tenant_invitations.sql', :'v0012_checksum');
+    COMMIT;
+\endif
+
+SELECT NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 13) AS pending \gset
+\if :pending
+    BEGIN;
+    \ir ../sql/migrations/V0013__tenant_member_management.sql
+    INSERT INTO mtap_meta.schema_migrations (version, filename, checksum)
+    VALUES (13, 'V0013__tenant_member_management.sql', :'v0013_checksum');
+    COMMIT;
+\endif
+
+SELECT NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 14) AS pending \gset
+\if :pending
+    BEGIN;
+    \ir ../sql/migrations/V0014__tenant_workspace_settings.sql
+    INSERT INTO mtap_meta.schema_migrations (version, filename, checksum)
+    VALUES (14, 'V0014__tenant_workspace_settings.sql', :'v0014_checksum');
+    COMMIT;
+\endif
+
+SELECT NOT EXISTS (SELECT FROM mtap_meta.schema_migrations WHERE version = 15) AS pending \gset
+\if :pending
+    BEGIN;
+    \ir ../sql/migrations/V0015__iot.sql
+    INSERT INTO mtap_meta.schema_migrations (version, filename, checksum)
+    VALUES (15, 'V0015__iot.sql', :'v0015_checksum');
+    COMMIT;
+\endif
+
 BEGIN;
 \ir ../sql/repeatable/R__auth_functions.sql
 \ir ../sql/repeatable/R__platform_functions.sql
@@ -172,6 +220,10 @@ BEGIN;
 \ir ../sql/repeatable/R__web_tenant_list.sql
 \ir ../sql/repeatable/R__web_lists.sql
 \ir ../sql/repeatable/R__audit_functions.sql
+\ir ../sql/repeatable/R__web_tenant_access.sql
+\ir ../sql/repeatable/R__web_tenant_invitations.sql
+\ir ../sql/repeatable/R__web_tenant_workspace.sql
+\ir ../sql/repeatable/R__iot.sql
 \ir seed.sql
 COMMIT;
 

@@ -1,0 +1,114 @@
+{% macro member_action(operation, target, role_id='') %}
+  <input type="hidden" name="action" value="portal.access">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="tenant_id" value="{{ workspace.tenant_id }}">
+  <input type="hidden" name="return_section" value="members">
+  <input type="hidden" name="operation" value="{{ operation }}">
+  <input type="hidden" name="target_id" value="{{ target }}">
+  {% if role_id %}<input type="hidden" name="role_id" value="{{ role_id }}">{% endif %}
+{% endmacro %}
+<section class="card border bg-base-100">
+  <div class="tenant-panel space-y-5">
+    {% if member %}
+      <a class="link text-sm" href="{{ portal_url(workspace.tenant_id, 'members') }}">返回成员列表</a>
+      <h2 class="text-2xl font-semibold">{{ member.display_name }}</h2>
+      <dl class="grid gap-3 sm:grid-cols-3">
+        <div><dt class="text-sm opacity-70">用户名</dt><dd>{{ member.username }}</dd></div>
+        <div><dt class="text-sm opacity-70">访问状态</dt><dd>{{ '全局账号已停用' if not member.user_enabled else ('有效' if member.membership_active else '租户访问已停用') }}</dd></div>
+        <div><dt class="text-sm opacity-70">所属组织</dt><dd>{{ member.organizations | join('、') or '未分配' }}</dd></div>
+      </dl>
+      {% set protected = access.roles | selectattr('protected') | map(attribute='id') | select('in', member_roles) | list %}
+      {% if protected %}<p class="text-sm">此成员持有租户管理角色，其访问状态由平台端维护。</p>{% endif %}
+      {% if access.can_manage and not readonly and not protected %}
+        <form method="post" action="/app" {% if member.membership_active %}
+              data-confirm="停用后，此成员无法访问当前租户。角色配置会保留，恢复后继续生效。"
+              data-confirm-label="停用租户访问"{% endif %}>
+          {{ member_action('suspend' if member.membership_active else 'restore', member.user_id) }}
+          <button class="btn btn-sm {{ 'btn-error btn-outline' if member.membership_active else '' }}" type="submit">
+            {{ '停用租户访问' if member.membership_active else '恢复租户访问' }}
+          </button>
+        </form>
+      {% endif %}
+      <h3 class="font-semibold">角色与权限来源</h3>
+      <div class="overflow-x-auto">
+        <table class="table">
+          <thead><tr><th>角色</th><th>当前状态</th><th>授权来源</th><th>操作</th></tr></thead>
+          <tbody>
+          {% for item in access.roles if item.id in member_roles or access.can_manage %}
+            {% set has_role = item.id in member_roles %}
+            {% set grants = access.grants | selectattr('role_id', 'equalto', item.id) | map(attribute='permission_id') | list %}
+            <tr>
+              <td>{% if access.can_manage %}<a class="link" href="{{ portal_url(workspace.tenant_id, 'roles', item.id) }}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}</td>
+              <td>{{ '已分配' if has_role else '未分配' }}</td>
+              <td>
+                {% if has_role %}
+                  {% if item.protected %}<div>租户访问管理 · 平台端维护</div>{% endif %}
+                  {% for permission in access.permissions if permission.id in grants %}
+                    <div class="text-sm">{{ permission.code }}{% if not permission.enabled %}（应用已关闭）{% endif %}</div>
+                  {% endfor %}
+                {% else %}—{% endif %}
+              </td>
+              <td>{% if access.can_manage and not readonly and not item.protected and (has_role or (member.membership_active and member.user_enabled)) %}
+                <form method="post" action="/app">
+                  {{ member_action('unassign' if has_role else 'assign', member.user_id, item.id) }}
+                  <button class="btn btn-sm btn-outline" type="submit">{{ '移除' if has_role else '分配' }}</button>
+                </form>
+              {% endif %}</td>
+            </tr>
+          {% else %}<tr><td colspan="4">暂无角色</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-2xl font-semibold">成员</h2>
+        <a class="btn btn-sm btn-primary" href="{{ portal_url(workspace.tenant_id, 'invitations') }}">邀请成员</a>
+      </div>
+      <form class="flex flex-wrap items-end gap-3" method="get" action="/app">
+        <input type="hidden" name="action" value="portal">
+        <input type="hidden" name="section" value="members">
+        <input type="hidden" name="tenant_id" value="{{ workspace.tenant_id }}">
+        <label class="fieldset"><span class="fieldset-legend">搜索成员</span>
+          <input class="input" name="q" value="{{ selection.q }}" maxlength="128" placeholder="姓名或用户名">
+        </label>
+        <label class="fieldset"><span class="fieldset-legend">访问状态</span>
+          <select class="select" name="status">
+            {% for key, label in [('all', '全部'), ('active', '有效'), ('inactive', '已停用')] %}
+            <option value="{{ key }}" {% if selection.status == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        {% if section_data and section_data.tree %}
+        <label class="fieldset"><span class="fieldset-legend">所属组织</span>
+          <select class="select" name="org_id">
+            <option value="">全部组织</option>
+            {% for org in section_data.tree %}
+            <option value="{{ org.id }}" {% if selection.org_id|string == org.id %}selected{% endif %}>{{ '　' * org.depth }}{{ org.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        <button class="btn mb-1" type="submit">筛选</button>
+      </form>
+      <div class="overflow-x-auto">
+        <table class="table">
+          <thead><tr><th>成员</th><th>所属组织</th><th>访问状态</th><th>角色</th><th>操作</th></tr></thead>
+          <tbody>
+          {% set term = selection.q | lower %}
+          {% for item in access.members if (not term or term in item.display_name|lower or term in item.username|lower)
+              and (selection.status == 'all' or (selection.status == 'active') == (item.user_enabled and item.membership_active))
+              and (not selection.org_id or selection.org_id|string in item.organization_ids) %}
+            {% set role_ids = access.assignments | selectattr('user_id', 'equalto', item.user_id) | map(attribute='role_id') | list %}
+            <tr><td><strong>{{ item.display_name }}</strong><div class="text-sm opacity-70">{{ item.username }}</div></td>
+              <td>{{ item.organizations | join('、') or '—' }}</td>
+              <td><span class="badge badge-sm {{ 'badge-success' if item.user_enabled and item.membership_active else 'badge-ghost' }}">
+                {{ '有效' if item.user_enabled and item.membership_active else '已停用' }}</span></td>
+              <td>{{ access.roles | selectattr('id', 'in', role_ids) | map(attribute='name') | join('、') or '—' }}</td>
+              <td><a class="btn btn-sm btn-ghost" href="{{ portal_url(workspace.tenant_id, 'members', member_id=item.user_id) }}">查看详情</a></td></tr>
+          {% else %}<tr><td colspan="5">暂无匹配成员</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+</section>

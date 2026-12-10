@@ -1,0 +1,45 @@
+<div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+  <table class="table table-zebra min-w-max" aria-label="租户列表">
+    <thead class="bg-base-200/70">
+      <tr><th scope="col">租户名称</th><th scope="col">编码</th><th scope="col">状态</th>
+        <th scope="col" class="text-right">操作</th></tr>
+    </thead>
+    <tbody>
+      {% for row in tenants %}
+      {% set detail = url('tenant.detail', code=row.code, list_q=filters.q, list_status=filters.status, list_page=pagination.page_number, list_page_size=filters.page_size) %}
+      <tr class="hover:bg-base-200/60">
+        <th scope="row" class="font-medium">{{ row.name }}</th>
+        <td class="font-mono text-sm text-base-content/75">{{ row.code }}</td>
+        <td><span class="font-semibold {{ status_colors[row.status] }}">{{ statuses[row.status] }}</span></td>
+        <td>
+          <div class="flex flex-wrap items-center justify-end gap-1 whitespace-nowrap">
+            <a class="btn btn-ghost btn-sm" href="{{ detail }}" hx-get="{{ detail }}"
+               hx-target="#workspace" hx-push-url="true" aria-label="查看 {{ row.name }}">查看</a>
+            {% if not readonly %}
+            <button type="button" class="btn btn-ghost btn-sm" data-code="{{ row.code }}" data-name="{{ row.name }}"
+                    aria-label="编辑 {{ row.name }}"
+                    @click="editing = true; code = $el.dataset.code; name = $el.dataset.name; $refs.feedback.replaceChildren(); $nextTick(() => $refs.editor.showModal())">
+              编辑
+            </button>
+            {% for operation in transitions[row.status] %}
+            <form method="post" action="/app" hx-post="/app" hx-target="#workspace"
+                  data-confirm-label="确认{{ buttons[operation] }}"
+                  data-confirm="确认{{ buttons[operation] }}租户「{{ row.name }}」？{% if operation == 'archive' %}归档后无法重新激活。{% endif %}">
+              {{ return_fields() }}
+              <input type="hidden" name="action" value="tenant.{{ operation }}">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="code" value="{{ row.code }}">
+              <button class="btn btn-ghost btn-sm{% if operation == 'archive' %} text-error{% endif %}" type="submit"
+                      aria-label="{{ buttons[operation] }} {{ row.name }}">{{ buttons[operation] }}</button>
+            </form>
+            {% endfor %}
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="py-10 text-center text-base-content/70">没有符合条件的租户</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

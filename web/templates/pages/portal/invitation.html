@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>接受租户邀请 · MTAP</title>
+  <style>
+    body { margin: 0; background: #f4f5f7; color: #181a22; font: 16px system-ui, sans-serif; }
+    header { padding: 1.1rem max(1.2rem, calc((100% - 52rem) / 2)); background: #152641; color: white; font-weight: 650; }
+    main { max-width: 36rem; margin: 2rem auto; padding: clamp(1.2rem, 5vw, 2rem); background: white; border: 1px solid #d8dce3; border-radius: .75rem; }
+    label, input, select { display: block; }
+    input, select, button { box-sizing: border-box; margin: .3rem 0 1rem; padding: .6rem; font: inherit; }
+    input, select { width: 100%; }
+    button { background: #4130ce; color: white; border: 0; border-radius: .35rem; cursor: pointer; }
+    [role=alert] { color: #a92136; }
+    dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; background: #f0f4fa; padding: 1rem; border-radius: .5rem; }
+    dt { font-size: .85rem; color: #44536b; }
+    dd { margin: .25rem 0 0; overflow-wrap: anywhere; font-weight: 600; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<header>MTAP 租户工作区</header>
+<main>
+  <h1>{{ '已加入租户' if joined else '接受租户邀请' }}</h1>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if joined %}
+  <p>请使用受邀的用户名和密码登录。</p>
+  <a href="/app?action=portal">前往租户工作区</a>
+  {% else %}
+  <p id="invitation-state" aria-live="polite">正在检查邀请…</p>
+  <dl id="invitation-details" hidden>
+    <div><dt>邀请加入</dt><dd id="invited-tenant"></dd></div>
+    <div><dt>受邀用户名</dt><dd id="invited-username"></dd></div>
+    <div><dt>有效期至</dt><dd id="invitation-expires"></dd></div>
+  </dl>
+  <form method="post" action="/app" id="invitation-form" hidden>
+    <input type="hidden" name="action" value="portal.invitation">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="invitation" id="invitation-token">
+    <input type="hidden" name="mode" id="invitation-mode">
+    <div id="new-profile" hidden>
+      <label for="display-name">显示名称</label>
+      <input id="display-name" name="display_name" maxlength="128" autocomplete="name">
+    </div>
+    <label for="password">密码</label>
+    <input id="password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+    <button id="accept-invitation" type="submit" disabled>接受邀请</button>
+  </form>
+  <noscript>请启用 JavaScript 后重新打开邀请链接。</noscript>
+  <details>
+    <summary>链接打不开或账号无法验证？</summary>
+    <p>请确认打开的是收到的完整链接。如果链接过期、被撤销或使用过，请联系邀请人。已有账号但忘记密码时，请联系账号管理员处理。</p>
+  </details>
+  <script>
+    (async () => {
+      const state = document.getElementById("invitation-state");
+      const form = document.getElementById("invitation-form");
+      const token = form.elements.invitation;
+      const fragment = window.location.hash.slice(1);
+      if (/^[A-Za-z0-9_-]{43}$/.test(fragment)) token.value = fragment;
+      if (!/^[A-Za-z0-9_-]{43}$/.test(token.value)) {
+        state.textContent = "请通过收到的完整邀请链接打开此页面。";
+        return;
+      }
+      try {
+        const body = new URLSearchParams({action: "portal.invitation", preview: "1",
+          csrf: form.elements.csrf.value, invitation: token.value});
+        const response = await fetch("/app", {method: "POST", body});
+        if (response.status === 404) {
+          state.textContent = "此链接已失效或已使用，请联系邀请人。";
+          return;
+        }
+        if (!response.ok) throw new Error();
+        const invitation = await response.json();
+        document.getElementById("invited-tenant").textContent = invitation.tenant;
+        document.getElementById("invited-username").textContent = invitation.username;
+        document.getElementById("invitation-expires").textContent = new Date(invitation.expires_at).toLocaleString();
+        document.getElementById("invitation-details").hidden = false;
+        state.textContent = invitation.existing
+          ? "输入该账号原有密码，确认加入此租户。"
+          : "填写显示名称并设置至少 12 位的密码。加入后，请用上方用户名登录。";
+        form.elements.mode.value = invitation.existing ? "existing" : "new";
+        document.getElementById("new-profile").hidden = invitation.existing;
+        form.elements.display_name.required = !invitation.existing;
+        form.elements.password.autocomplete = invitation.existing ? "current-password" : "new-password";
+        form.elements.password.minLength = invitation.existing ? 1 : 12;
+        document.getElementById("accept-invitation").disabled = false;
+        form.hidden = false;
+      } catch {
+        state.textContent = "暂时无法检查邀请，请刷新后重试。";
+      }
+    })();
+  </script>
+  {% endif %}
+</main>
+</body>
+</html>

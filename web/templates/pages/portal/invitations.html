@@ -1,0 +1,110 @@
+{% macro invite_fields() %}
+  <input type="hidden" name="action" value="portal.invite">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="tenant_id" value="{{ workspace.tenant_id }}">
+{% endmacro %}
+<section class="card border bg-base-100">
+  <div class="tenant-panel space-y-5">
+    <div>
+      <h2 class="text-2xl font-semibold">邀请成员</h2>
+      <p class="mt-1 text-sm opacity-70">输入对方的用户名。已有账号使用原密码加入，新成员通过邀请设置密码。</p>
+    </div>
+    {% if not readonly %}
+    <form method="post" action="/app" class="flex flex-wrap items-end gap-2">
+      {{ invite_fields() }}
+      <label class="fieldset"><span class="fieldset-legend">受邀用户名</span>
+        <input class="input" name="username" maxlength="128" required>
+      </label>
+      <button class="btn btn-primary mb-1" type="submit">生成邀请链接</button>
+    </form>
+    {% endif %}
+    <div id="invitation-result" class="rounded-lg border border-green-200 bg-green-50 p-4" hidden>
+      <label class="fieldset"><span class="fieldset-legend">一次性邀请链接</span>
+        <input id="issued-invitation-link" class="input w-full" readonly onclick="this.select()">
+      </label>
+      <div class="flex flex-wrap items-center gap-3">
+        <button id="copy-invitation" class="btn btn-sm" type="button">复制链接</button>
+        <span id="copy-status" class="text-sm" aria-live="polite">请私下发送给受邀人，链接在 24 小时内有效。</span>
+      </div>
+    </div>
+    <script>
+      (() => {
+        const match = /^#invitation=([A-Za-z0-9_-]{43})$/.exec(window.location.hash);
+        if (!match) return;
+        const link = new URL(window.location.href);
+        link.search = "action=portal.invitation";
+        link.hash = match[1];
+        const field = document.getElementById("issued-invitation-link");
+        field.value = link.href;
+        document.getElementById("invitation-result").hidden = false;
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+        document.getElementById("copy-invitation").addEventListener("click", async () => {
+          const status = document.getElementById("copy-status");
+          try {
+            await navigator.clipboard.writeText(field.value);
+            status.textContent = "链接已复制。";
+          } catch {
+            field.select();
+            status.textContent = "链接已选中，请手动复制。";
+          }
+        });
+      })();
+    </script>
+  </div>
+</section>
+<section class="card border bg-base-100">
+  <div class="tenant-panel space-y-4">
+    <h3 class="text-lg font-semibold">邀请记录</h3>
+    {% set labels = {'pending': '待接受', 'accepted': '已接受', 'expired': '已过期', 'revoked': '已撤销'} %}
+    <form class="flex items-end gap-2" method="get" action="/app">
+      <input type="hidden" name="action" value="portal">
+      <input type="hidden" name="section" value="invitations">
+      <input type="hidden" name="tenant_id" value="{{ workspace.tenant_id }}">
+      <label class="fieldset"><span class="fieldset-legend">邀请状态</span>
+        <select class="select" name="status">
+          <option value="all">全部</option>
+          {% for key, label in labels.items() %}<option value="{{ key }}" {% if selection.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="btn mb-1" type="submit">筛选</button>
+    </form>
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>受邀用户名</th><th>邀请人</th><th>发出时间 UTC</th><th>到期时间 UTC</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+        {% for item in access.invitations if selection.status == 'all' or item.status == selection.status %}
+          <tr>
+            <td>{{ item.username }}</td><td>{{ item.issued_by or '—' }}</td>
+            <td>{{ item.issued_at[:16] | replace('T', ' ') if item.issued_at else '—' }}</td>
+            <td>{{ item.expires_at[:16] | replace('T', ' ') }}</td>
+            <td><span class="badge badge-sm {{ 'badge-info' if item.status == 'pending' else ('badge-success' if item.status == 'accepted' else 'badge-ghost') }}">{{ labels[item.status] }}</span></td>
+            <td><div class="flex gap-2">
+              {% if not readonly and item.status == 'pending' %}
+              <form method="post" action="/app" data-confirm="撤销后，受邀人将无法使用此链接。"
+                    data-confirm-label="撤销邀请">
+                <input type="hidden" name="action" value="portal.access">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="tenant_id" value="{{ workspace.tenant_id }}">
+                <input type="hidden" name="operation" value="revoke_invite">
+                <input type="hidden" name="return_section" value="invitations">
+                <input type="hidden" name="target_id" value="{{ item.id }}">
+                <button class="btn btn-sm btn-ghost" type="submit">撤销</button>
+              </form>
+              {% endif %}
+              {% if not readonly and item.status != 'accepted' %}
+              <form method="post" action="/app" {% if item.status == 'pending' %}
+                    data-confirm="重新生成后，当前邀请链接将立即失效。"
+                    data-confirm-label="重新生成"{% endif %}>
+                {{ invite_fields() }}
+                <input type="hidden" name="username" value="{{ item.username }}">
+                <button class="btn btn-sm btn-outline" type="submit">重新生成</button>
+              </form>
+              {% endif %}
+            </div></td>
+          </tr>
+        {% else %}<tr><td colspan="6">暂无匹配的邀请记录</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,30 @@
+{% from "components/list.html" import form_link with context %}
+{% macro csrf_field(action) %}
+  <input type="hidden" name="action" value="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+{% endmacro %}
+
+<section class="card bg-base-100 border border-base-300">
+  <div class="card-body">
+    <h2 class="card-title">概览</h2>
+    {% if readonly %}<p>当前连接为只读。</p>{% else %}
+    <div>{{ form_link('tenant.rename', '编辑名称', code=tenant.code) }}</div>
+    {% if transitions[tenant.status] %}
+    <div class="divider"></div>
+    <div class="flex flex-wrap gap-3">
+      {% for operation in transitions[tenant.status] %}
+      <form method="post" action="/app" hx-post="/app" hx-target="#workspace"
+            data-confirm-label="确认{{ buttons[operation] }}"
+            data-confirm="确认{{ buttons[operation] }}租户「{{ tenant.name }}」？{% if operation == 'archive' %}归档后无法重新激活。{% endif %}">
+        {{ csrf_field("tenant." ~ operation) }}
+        <input type="hidden" name="code" value="{{ tenant.code }}">
+        {% for key, value in tenant_nav.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        <button class="btn btn-outline {% if operation == 'archive' %}btn-error{% endif %}"
+                type="submit">{{ buttons[operation] }}</button>
+      </form>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+</section>

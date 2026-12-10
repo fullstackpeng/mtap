@@ -1,0 +1,43 @@
+{% from "components/list.html" import action_link, back_link, enabled_search, form_link, pagination as pager, status, scoped_search, account_status, link with context %}
+{% macro organization_tree(parent) %}
+<ul class="ml-4 space-y-1 border-l border-base-300 pl-3">
+  {% for org in tree.get(parent, []) %}
+  <li>
+    {% if tree.get(org.id) %}
+    <details open><summary>{{ link(org.name, url('tenant.organizations', code=tenant.code, organization_id=org.id, **tenant_nav)) }}</summary>
+      {{ organization_tree(org.id) }}
+    </details>
+    {% else %}
+    {{ link(org.name, url('tenant.organizations', code=tenant.code, organization_id=org.id, **tenant_nav)) }}
+    {% endif %}
+  </li>
+  {% else %}<li>暂无组织</li>{% endfor %}
+</ul>
+{% endmacro %}
+<section class="space-y-4" aria-label="组织">
+  <div role="group" aria-label="组织操作">{{ form_link('org_create', primary=true, code=tenant.code) }}</div>
+  <div class="grid gap-4 md:grid-cols-[minmax(12rem,1fr)_2fr]">
+    <nav class="card border border-base-300 bg-base-100 p-4" aria-label="组织树">{{ organization_tree(none) }}</nav>
+    <div class="card border border-base-300 bg-base-100 p-4">
+      {% if detail %}
+      {{ back_link('返回组织列表', url(section, code=tenant.code, **tenant_nav)) }}
+      <h2 class="text-lg font-semibold">{{ detail.name }}</h2>
+      <p>{{ detail.code }} · {{ account_status(detail.enabled) }}</p>
+      <div class="flex flex-wrap gap-1">
+        {{ form_link('org_rename', '编辑', code=tenant.code, organization_id=detail.id, return_organization_id=detail.id) }}
+        {{ form_link('org_move', '移动', code=tenant.code, organization_id=detail.id, return_organization_id=detail.id) }}
+        {{ form_link('org_toggle', '停用' if detail.enabled else '启用', code=tenant.code, organization_id=detail.id, enabled='false' if detail.enabled else 'true', return_organization_id=detail.id) }}
+        {{ form_link('org_member_add', '添加组织成员', code=tenant.code, organization_id=detail.id, return_organization_id=detail.id) }}
+      </div>
+      <h3 class="mt-4 font-medium">组织成员</h3>
+      <div class="overflow-x-auto"><table class="table table-zebra">
+        <thead class="bg-base-200/70"><tr><th>成员</th><th>状态</th><th class="text-right">操作</th></tr></thead>
+        <tbody>{% for row in related %}<tr><td>{{ row.display_name }} · {{ row.username }}</td>
+          <td>{{ status('有效' if row.membership_active and row.user_enabled else '无效', 'good' if row.membership_active and row.user_enabled else 'neutral') }}</td>
+          <td class="text-right">{{ form_link('org_member_remove', '移除', code=tenant.code, organization_id=detail.id, user_id=row.user_id, return_organization_id=detail.id) }}
+            {{ action_link('查看', url('tenant.members', code=tenant.code, user_id=row.user_id)) }}</td></tr>
+        {% else %}<tr><td colspan="3">暂无组织成员</td></tr>{% endfor %}</tbody></table></div>
+      {% else %}<p>选择组织查看详情和成员。</p>{% endif %}
+    </div>
+  </div>
+</section>

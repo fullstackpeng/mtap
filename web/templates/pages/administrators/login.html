@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MTAP 平台登录</title>
+  {% include "layouts/assets.html" %}
+</head>
+<body class="min-h-screen bg-base-200">
+  <main class="mx-auto grid min-h-screen max-w-lg content-center p-5 sm:p-8">
+    <section class="card border border-base-300 bg-base-100 shadow-sm" aria-labelledby="admin-login-title">
+      <form class="card-body gap-4" method="post" action="/app">
+        <h1 id="admin-login-title" class="text-2xl font-semibold">MTAP 平台登录</h1>
+        {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+        <input type="hidden" name="action" value="admin.login">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="next" value="{{ next_page }}">
+        <label class="fieldset">
+          <span class="fieldset-legend">管理员账号</span>
+          <input class="input w-full" name="username" autocomplete="username" required maxlength="64" autofocus>
+        </label>
+        <label class="fieldset">
+          <span class="fieldset-legend">密码</span>
+          <input class="input w-full" type="password" name="password" autocomplete="current-password" required maxlength="128">
+        </label>
+        <button class="btn btn-primary mt-2 w-full" type="submit">登录</button>
+        <a class="link link-hover self-center" href="/app?action=portal">进入租户工作区</a>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

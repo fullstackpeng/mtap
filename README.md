@@ -56,6 +56,7 @@ SELECT * FROM auth.list_tenant_users((platform.get_tenant('demo-retail')).id);
 | [安全设计](docs/SECURITY.md) | 数据库角色、可信上下文与隔离验收 |
 | [SQL 工程规范](docs/SQL_STANDARD.md) | 脚本分工、迁移及测试约定 |
 | [开发计划](docs/development/DEVELOPMENT_PLAN.md) | 六个开发阶段、完成条件及 Phase 01 执行顺序 |
+| [设备监控应用](docs/development/IOT_APPLICATION.md) | 应用开通、设备与点位配置、MQTT 接入及业务应用授权 |
 
 ## Web 管理端
 
@@ -72,6 +73,6 @@ $env:MTAP_WEB_DATABASE_DSN = 'service=<配置了 mtap_admin 成员身份的 Post
 .\.venv\Scripts\python.exe -m uvicorn web.main:app --host 127.0.0.1
 ~~~
 
-打开 [本地管理端](http://127.0.0.1:8000/app)，在平台登录页输入配置的管理员账号和密码。点击右上角「退出登录」结束会话。当前使用单管理员 HTTP Basic 做本地开发联调，部署前需接入正式身份认证和 HTTPS。前端依赖通过 CDN 加载。数据库调用文件在 `sql/web/`，设计及后续页面见 [Web 管理端开发设计](docs/development/WEB_APPLICATION_DESIGN.md)。
+打开 [本地管理端](http://127.0.0.1:8000/app)，在平台登录页输入配置的管理员账号和密码。点击右上角「退出登录」结束会话。初始管理员通过上面的环境变量配置，其他管理员可在后台新增。前端依赖通过 CDN 加载。数据库调用文件在 `sql/web/`，目录约定和新增功能流程见 [Web 管理端开发设计](docs/development/WEB_APPLICATION_DESIGN.md)。
 
 Web ????????? V0010 ??????????????????????????????????????????????????? UUID ???????????????????????????

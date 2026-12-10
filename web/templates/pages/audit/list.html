@@ -1,0 +1,41 @@
+{% from "components/list.html" import action_link, back_link, enabled_search, form_link, pagination as pager, status, scoped_search, account_status, link with context %}
+<section class="space-y-4" aria-label="审计">
+  <h1 class="text-3xl font-semibold">审计</h1>
+  <form method="get" action="/app" hx-get="/app" hx-target="#workspace" hx-push-url="true" class="flex flex-wrap items-end gap-4 rounded-box border border-base-300 bg-base-100 p-4">
+    <input type="hidden" name="action" value="{{ section }}">
+    <input type="hidden" name="page_size" value="{{ filters.page_size }}">
+    {% for field, title, choices in [
+      ('tenant_id', '租户', audit_choices.tenant_id if audit_choices else []),
+      ('database_login', '数据库登录名', audit_logins | map('string') | list),
+      ('user_id', '用户', audit_choices.user_id if audit_choices else [])
+    ] %}
+    <label class="fieldset"><span class="fieldset-legend">{{ title }}</span>
+      <select class="select" name="{{ field }}">
+        <option value="">全部</option>
+        {% for entry in choices %}
+          {% set value = entry if entry is string else entry[0] %}
+          {% set label = entry if entry is string else entry[1] %}
+          <option value="{{ value }}" {% if filters[field] == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endfor %}
+    <label class="fieldset"><span class="fieldset-legend">请求 ID</span>
+      <input class="input" name="request_id" value="{{ filters.request_id or '' }}" placeholder="精确匹配请求 ID">
+    </label>
+    <button class="btn btn-neutral" type="submit">搜索</button>
+    {{ action_link('重置', url(section, page_size=filters.page_size)) }}
+  </form>
+  {% set audit_filter = {'tenant_id': filters.tenant_id or '', 'database_login': filters.database_login,
+                         'request_id': filters.request_id or '', 'user_id': filters.user_id or ''} %}
+  <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+    <table class="table table-zebra"><thead class="bg-base-200/70"><tr><th>时间</th><th>操作</th><th>对象</th><th>数据库登录</th><th>后台操作者</th><th>请求 ID</th><th class="text-right">操作</th></tr></thead>
+      <tbody>{% for row in records %}
+        <tr><td>{{ row.created_at }}</td><td>{{ row.action }}</td><td>{{ row.resource_type }}</td><td>{{ row.database_login }}</td><td>{{ row.metadata.get("web_actor") or "—" }}</td><td>{% if row.request_id %}{{ link(row.request_id, url('audit.list', request_id=row.request_id)) }}{% else %}—{% endif %}</td>
+          <td class="text-right">{{ action_link('查看快照', url('operation.detail', source='audit', operation_id=row.id,
+            page=pagination.page_number, page_size=filters.page_size, **audit_filter)) }}</td></tr>
+      {% else %}<tr><td colspan="7">没有符合条件的审计记录</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {{ pager(section, audit_filter, pagination, page_numbers, filters.page_size) }}
+</section>

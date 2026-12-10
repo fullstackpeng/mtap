@@ -1,0 +1,37 @@
+{% from "components/list.html" import action_link, back_link, enabled_search, form_link, pagination as pager, status, scoped_search, account_status, link with context %}
+<section class="space-y-4" aria-label="成员">
+  {% if detail %}
+  {{ back_link('返回成员列表', url(section, code=tenant.code, q=filters.q, active_only=filters.active_only|string|lower,
+                                   page=pagination.page_number, page_size=filters.page_size, **tenant_nav)) }}
+  <h2 class="text-xl font-semibold">{{ detail.display_name }}的角色</h2>
+  <ul class="list-disc pl-5">
+    {% for role in related %}<li>{{ link(role.code, url('tenant.roles', code=tenant.code, role_id=role.id, **tenant_nav)) }}</li>
+    {% else %}<li>暂无角色</li>{% endfor %}
+  </ul>
+  {% else %}
+  {{ scoped_search(section, filters, dict(tenant_nav, code=tenant.code), '用户名或显示名称', show_active=true) }}
+  <div role="group" aria-label="成员操作">{{ form_link('member_add', primary=true, code=tenant.code,
+    return_q=filters.q, return_page=pagination.page_number, return_page_size=filters.page_size,
+    return_active_only=filters.active_only|string|lower) }}</div>
+  <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+    <table class="table table-zebra">
+      <thead class="bg-base-200/70"><tr><th>用户名</th><th>显示名称</th><th>账号状态</th><th>成员状态</th><th class="text-right">操作</th></tr></thead>
+      <tbody>{% for row in records %}
+        <tr><td>{{ row.username }}</td>
+          <td>{{ row.display_name }}</td><td>{{ account_status(row.user_enabled) }}</td>
+          <td>{{ status('有效' if row.membership_active else '已移除', 'good' if row.membership_active else 'neutral') }}</td>
+          <td><div class="flex flex-wrap justify-end gap-1">
+            {{ action_link('查看角色', url(section, code=tenant.code, active_only=filters.active_only|string|lower, user_id=row.user_id, q=filters.q, page=pagination.page_number, page_size=filters.page_size, **tenant_nav)) }}
+            {% if row.membership_active %}{{ form_link('member_remove', '移除', code=tenant.code, user_id=row.user_id,
+              return_q=filters.q, return_page=pagination.page_number, return_page_size=filters.page_size,
+              return_active_only=filters.active_only|string|lower) }}
+            {% else %}{{ form_link('member_add', '恢复', code=tenant.code, user_id=row.user_id,
+              return_q=filters.q, return_page=pagination.page_number, return_page_size=filters.page_size,
+              return_active_only=filters.active_only|string|lower) }}{% endif %}
+          </div></td></tr>
+      {% else %}<tr><td colspan="5">暂无匹配成员</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {{ pager(section, dict(tenant_nav, code=tenant.code, q=filters.q, active_only=filters.active_only|string|lower), pagination, page_numbers, filters.page_size) }}
+  {% endif %}
+</section>

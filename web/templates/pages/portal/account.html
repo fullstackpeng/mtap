@@ -1,0 +1,54 @@
+<section class="card border bg-base-100">
+  <div class="tenant-panel space-y-4">
+    <h2 class="text-2xl font-semibold">个人设置</h2>
+    <p>账号 <strong>{{ section_data.username }}</strong></p>
+    {% if not readonly %}
+    <form method="post" action="/app" class="max-w-lg space-y-3">
+      <input type="hidden" name="action" value="portal.account">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if workspace.tenant_id %}<input type="hidden" name="tenant_id" value="{{ workspace.tenant_id }}">{% endif %}
+      <input type="hidden" name="operation" value="password">
+      <h3 class="font-semibold">修改密码</h3>
+      <label class="fieldset"><span class="fieldset-legend">当前密码</span>
+        <input class="input w-full" name="current_password" type="password" autocomplete="current-password" maxlength="128" required>
+      </label>
+      <label class="fieldset"><span class="fieldset-legend">新密码</span>
+        <input class="input w-full" name="new_password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+      </label>
+      <label class="fieldset"><span class="fieldset-legend">确认新密码</span>
+        <input class="input w-full" name="confirm_password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+      </label>
+      <p class="text-sm opacity-70">密码至少 12 位。更新后所有登录会话退出，你需要重新登录。</p>
+      <button class="btn btn-primary" type="submit">更新密码</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+<section class="card border bg-base-100">
+  <div class="tenant-panel space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h3 class="text-lg font-semibold">登录会话</h3>
+      {% if not readonly and section_data.sessions|length > 1 %}
+      <form method="post" action="/app" data-confirm="其他浏览器上的会话会退出，此会话将保留。" data-confirm-label="退出其他会话">
+        <input type="hidden" name="action" value="portal.account">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% if workspace.tenant_id %}<input type="hidden" name="tenant_id" value="{{ workspace.tenant_id }}">{% endif %}
+        <input type="hidden" name="operation" value="logout_others">
+        <button class="btn btn-sm btn-outline" type="submit">退出其他会话</button>
+      </form>
+      {% endif %}
+    </div>
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>会话</th><th>登录时间 UTC</th><th>到期时间 UTC</th></tr></thead>
+        <tbody>
+        {% for item in section_data.sessions %}
+          <tr><td>{{ '当前会话' if item.current else '其他会话' }}</td>
+            <td>{{ item.created_at[:16] | replace('T', ' ') if item.created_at else '—' }}</td>
+            <td>{{ item.expires_at[:16] | replace('T', ' ') }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

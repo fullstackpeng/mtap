@@ -1,0 +1,16 @@
+#workspace {
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+#workspace :where(.input, .select, .textarea, .btn, .fieldset-legend) {
+  font-size: 1rem;
+}
+#workspace .table {
+  font-size: 1rem;
+}
+#workspace .table thead {
+  font-size: 0.9375rem;
+}
+#workspace .table :where(th, td) {
+  padding-block: 0.875rem;
+}
